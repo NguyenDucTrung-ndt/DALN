@@ -1,0 +1,116 @@
+@using TruckLink.Constants
+@{
+    var currentArea = ViewContext.RouteData.Values["area"]?.ToString() ?? "";
+    var currentController = ViewContext.RouteData.Values["controller"]?.ToString() ?? "";
+    var roleTitle = currentArea switch
+    {
+        AppRoles.Driver => "Không gian Tài xế",
+        AppRoles.Shipper => "Không gian Chủ hàng",
+        AppRoles.Admin => "Quản trị Hệ thống",
+        _ => "Không gian làm việc"
+    };
+}
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] - TruckLink</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+</head>
+<body class="tl-dash-body">
+    <div class="tl-dash-shell">
+        <!-- Sidebar Desktop -->
+        <aside class="tl-dash-sidebar d-none d-lg-flex flex-column">
+            <div class="p-3 border-bottom border-light border-opacity-10">
+                <a class="d-flex align-items-center gap-2 text-decoration-none text-white" asp-area="" asp-controller="Home" asp-action="Index">
+                    <img src="~/images/trucklink-logo.svg" alt="Logo TruckLink" width="34" height="34" />
+                    <div>
+                        <div class="fw-bold lh-sm">TruckLink</div>
+                        <div class="small text-info opacity-75">@roleTitle</div>
+                    </div>
+                </a>
+            </div>
+            <nav class="p-3 flex-grow-1" aria-label="Menu phân hệ">
+                @await Html.PartialAsync("_DashboardMenu", new Tuple<string, string>(currentArea, currentController))
+            </nav>
+            <div class="p-3 border-top border-light border-opacity-10">
+                <form asp-area="" asp-controller="Account" asp-action="Logout" method="post" class="d-grid">
+                    <button type="submit" class="btn btn-sm btn-outline-light">Đăng xuất</button>
+                </form>
+            </div>
+        </aside>
+
+        <!-- Offcanvas Sidebar Mobile -->
+        <div class="offcanvas offcanvas-start tl-dash-offcanvas text-white" tabindex="-1" id="dashMobileSidebar" aria-labelledby="dashMobileSidebarLabel">
+            <div class="offcanvas-header border-bottom border-light border-opacity-10">
+                <h5 class="offcanvas-title fw-bold" id="dashMobileSidebarLabel">TruckLink • @roleTitle</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="offcanvas" aria-label="Đóng"></button>
+            </div>
+            <div class="offcanvas-body d-flex flex-column justify-content-between">
+                <nav aria-label="Menu di động">
+                    @await Html.PartialAsync("_DashboardMenu", new Tuple<string, string>(currentArea, currentController))
+                </nav>
+                <form asp-area="" asp-controller="Account" asp-action="Logout" method="post" class="d-grid pt-3 border-top border-light border-opacity-10">
+                    <button type="submit" class="btn btn-outline-light">Đăng xuất</button>
+                </form>
+            </div>
+        </div>
+
+        <!-- Main Column -->
+        <div class="tl-dash-main">
+            <header class="tl-dash-topbar bg-white border-bottom px-3 px-lg-4 py-2 d-flex align-items-center justify-content-between gap-2 sticky-top">
+                <div class="d-flex align-items-center gap-2">
+                    <button class="btn btn-outline-secondary btn-sm d-lg-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#dashMobileSidebar" aria-controls="dashMobileSidebar">
+                        Menu
+                    </button>
+                    <span class="fw-semibold text-dark">@ViewData["Title"]</span>
+                </div>
+
+                <div class="d-flex align-items-center gap-2 gap-md-3">
+                    <span id="tl-notif-holder"></span>
+                    <span class="small text-secondary d-none d-sm-inline">@User.Identity?.Name</span>
+                    <a class="btn btn-sm btn-tl-outline" asp-area="" asp-controller="Home" asp-action="Index">Trang chủ</a>
+                </div>
+            </header>
+
+            <main class="p-3 p-lg-4 flex-grow-1">
+                @if (TempData["SuccessMessage"] is string okMsg)
+                {
+                    <div class="alert alert-success alert-dismissible fade show" role="alert">
+                        @okMsg
+                        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Đóng"></button>
+                    </div>
+                }
+                @if (TempData["ErrorMessage"] is string errMsg)
+                {
+                    <div class="alert alert-danger alert-dismissible fade show" role="alert">
+                        @errMsg
+                        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Đóng"></button>
+                    </div>
+                }
+                @if (TempData["WarningMessage"] is string warnMsg)
+                {
+                    <div class="alert alert-warning alert-dismissible fade show" role="alert">
+                        @warnMsg
+                        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Đóng"></button>
+                    </div>
+                }
+
+                @RenderBody()
+            </main>
+        </div>
+    </div>
+
+    <div id="tl-toast-container" class="toast-container position-fixed bottom-0 end-0 p-3" style="z-index: 1080;"></div>
+
+    <script src="~/lib/jquery/dist/jquery.min.js"></script>
+    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="~/js/site.js" asp-append-version="true"></script>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

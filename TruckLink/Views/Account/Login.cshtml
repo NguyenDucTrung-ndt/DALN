@@ -14,14 +14,14 @@
                                 <span class="badge bg-primary bg-opacity-25 text-info mb-3 px-3 py-2">Cổng truy cập TruckLink</span>
                                 <h1 class="h3 fw-bold text-white mb-3">Đăng nhập tài khoản</h1>
                                 <p class="text-light opacity-75 small mb-4">
-                                    Hệ thống tự động điều hướng đến Dashboard dành riêng cho Tài xế, Chủ hàng hoặc Quản trị viên sau khi xác thực.
+                                    Hệ thống tự động điều hướng đến không gian làm việc riêng của Tài xế, Chủ hàng hoặc Quản trị viên sau khi xác thực.
                                 </p>
                             </div>
 
                             <div class="p-3 rounded-3 bg-white bg-opacity-10 small">
-                                <div class="fw-semibold text-white mb-1">Trạng thái Giai đoạn 2</div>
+                                <div class="fw-semibold text-white mb-1">Bảo mật tài khoản</div>
                                 <div class="text-light opacity-75">
-                                    Đây là giao diện nền tảng. Nghiệp vụ đăng nhập thật bằng ASP.NET Core Identity sẽ được triển khai ở Giai đoạn 4.
+                                    Mật khẩu được mã hóa an toàn và tự động khóa tạm thời 15 phút nếu nhập sai quá 5 lần.
                                 </div>
                             </div>
                         </div>
@@ -30,14 +30,8 @@
                             <h2 class="h4 fw-bold text-dark mb-1">Thông tin đăng nhập</h2>
                             <p class="text-secondary small mb-4">Sử dụng email và mật khẩu đã đăng ký với TruckLink.</p>
 
-                            @if (TempData["AuthPhaseNotice"] is string notice)
-                            {
-                                <div class="alert alert-info" role="alert">
-                                    @notice
-                                </div>
-                            }
-
                             <form asp-controller="Account" asp-action="Login" method="post" novalidate>
+                                <input asp-for="ReturnUrl" type="hidden" />
                                 <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
 
                                 <div class="mb-3">

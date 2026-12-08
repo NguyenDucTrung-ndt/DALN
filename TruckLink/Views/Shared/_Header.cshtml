@@ -1,6 +1,16 @@
+@using TruckLink.Constants
 @{
     var controller = ViewContext.RouteData.Values["controller"]?.ToString();
     var action = ViewContext.RouteData.Values["action"]?.ToString();
+    var area = ViewContext.RouteData.Values["area"]?.ToString();
+    var isAuthenticated = User.Identity?.IsAuthenticated == true;
+    var dashboardArea = User.IsInRole(AppRoles.Admin)
+        ? AppRoles.Admin
+        : User.IsInRole(AppRoles.Driver)
+            ? AppRoles.Driver
+            : User.IsInRole(AppRoles.Shipper)
+                ? AppRoles.Shipper
+                : "";
 }
 <header class="sticky-top">
     <nav class="navbar navbar-expand-lg navbar-light tl-navbar" aria-label="Điều hướng chính">
@@ -21,22 +31,34 @@
             <div class="collapse navbar-collapse pb-2 pb-lg-0" id="mainNavbar">
                 <ul class="navbar-nav mx-auto mb-2 mb-lg-0 gap-lg-1 mt-3 mt-lg-0">
                     <li class="nav-item">
-                        <a class="nav-link tl-nav-link @(controller == "Home" && action == "Index" ? "active" : "")"
+                        <a class="nav-link tl-nav-link @(string.IsNullOrEmpty(area) && controller == "Home" && action == "Index" ? "active" : "")"
                            asp-area="" asp-controller="Home" asp-action="Index">Trang chủ</a>
                     </li>
                     <li class="nav-item">
-                        <a class="nav-link tl-nav-link @(controller == "Home" && action == "About" ? "active" : "")"
+                        <a class="nav-link tl-nav-link @(string.IsNullOrEmpty(area) && controller == "Home" && action == "About" ? "active" : "")"
                            asp-area="" asp-controller="Home" asp-action="About">Giới thiệu</a>
                     </li>
                     <li class="nav-item">
-                        <a class="nav-link tl-nav-link @(controller == "Home" && action == "Contact" ? "active" : "")"
+                        <a class="nav-link tl-nav-link @(string.IsNullOrEmpty(area) && controller == "Home" && action == "Contact" ? "active" : "")"
                            asp-area="" asp-controller="Home" asp-action="Contact">Liên hệ</a>
                     </li>
                 </ul>
 
-                <div class="d-flex flex-column flex-lg-row gap-2 mt-2 mt-lg-0">
-                    <a class="btn btn-tl-outline" asp-area="" asp-controller="Account" asp-action="Login">Đăng nhập</a>
-                    <a class="btn btn-tl-primary" asp-area="" asp-controller="Account" asp-action="Register">Đăng ký</a>
+                <div class="d-flex flex-column flex-lg-row gap-2 mt-2 mt-lg-0 align-items-lg-center">
+                    @if (isAuthenticated && !string.IsNullOrEmpty(dashboardArea))
+                    {
+                        <a class="btn btn-tl-primary" asp-area="@dashboardArea" asp-controller="Dashboard" asp-action="Index">
+                            Vào Dashboard (@dashboardArea)
+                        </a>
+                        <form asp-area="" asp-controller="Account" asp-action="Logout" method="post" class="d-grid d-lg-inline">
+                            <button type="submit" class="btn btn-tl-outline">Đăng xuất</button>
+                        </form>
+                    }
+                    else
+                    {
+                        <a class="btn btn-tl-outline" asp-area="" asp-controller="Account" asp-action="Login">Đăng nhập</a>
+                        <a class="btn btn-tl-primary" asp-area="" asp-controller="Account" asp-action="Register">Đăng ký</a>
+                    }
                 </div>
             </div>
         </div>

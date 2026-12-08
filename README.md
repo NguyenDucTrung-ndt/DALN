@@ -31,7 +31,7 @@
 | **1** | Phân tích nghiệp vụ, Use Case, Activity, ERD/CSDL, SRS & Cấu trúc chức năng | **Hoàn thành** |
 | **2** | Khởi tạo ASP.NET Core MVC, cấu trúc thư mục, Layout & giao diện nền tảng | **Hoàn thành** |
 | **3** | Thiết kế Entity, `ApplicationDbContext`, kết nối SQL Server, Migration & Seed danh mục | **Hoàn thành** |
-| **4** | Đăng ký, Đăng nhập, Đăng xuất & Phân quyền Identity (3 Roles) | Chưa triển khai |
+| **4** | Đăng ký, Đăng nhập, Đăng xuất & Phân quyền Identity (3 Roles) | **Hoàn thành** |
 | **5** | Phân hệ Driver: Dashboard, Hồ sơ, Giấy tờ & Quản lý đa phương tiện | Chưa triển khai |
 | **6** | Phân hệ Shipper: Dashboard, Hồ sơ, Đăng chuyến & Quản lý chuyến | Chưa triển khai |
 | **7** | Marketplace Tìm kiếm, Lọc đa tiêu chí & Matching xe cho Tài xế | Chưa triển khai |
@@ -83,6 +83,13 @@
 2. **Xây dựng Mô hình Dữ liệu:** Tạo **10 Enum** (`Models/Enums/`) và **16 Entity** (`Models/Entities/`), tách độc lập `VehicleTypes`, `VehicleBodyTypes`, `LoadCapacities` và `ContainerSizeFeet` (`20`/`40`/`45` feet).
 3. **Fluent API & Chống xung đột:** Tạo `ApplicationDbContext` cùng `Data/Configurations/` (thiết lập `HasPrecision`, 23 Check Constraints, `DeleteBehavior.Restrict` chống Multiple Cascade Paths, `RowVersion` trên `Shipments`, và Filtered Unique Index `UX_Bookings_Shipment_Active` + `UX_Vehicles_LicensePlate_Active`).
 4. **Migration & Seed Data:** Tạo và cập nhật Migration `InitialCreate` tạo thành công **23 bảng** (39 khóa ngoại) trên SQL Server Express; seed 3 Roles (`Driver`, `Shipper`, `Admin`), 5 `VehicleTypes`, 8 `VehicleBodyTypes` và 9 `LoadCapacities` (không seed mật khẩu Admin yếu; `AspNetUsers` có 0 bản ghi).
+
+### Giai đoạn 4 – Đăng ký, Đăng nhập & Phân quyền (Hoàn thành)
+
+1. **ASP.NET Core Identity & Bảo mật:** Cấu hình mật khẩu mạnh, Lockout 5 lần sai, `VietnameseIdentityErrorDescriber`, Cookie `HttpOnly`/`SameSite=Lax`, chống CSRF và `AdminBootstrapper` tạo Admin an toàn từ `dotnet user-secrets` (`AdminSeed`).
+2. **Nghiệp vụ Đăng ký, Đăng nhập & Đăng xuất (`AccountController`):** Đăng ký `Driver` hoặc `Shipper` trong Transaction (cấm tự đăng ký `Admin`), đăng nhập email/mật khẩu + Remember Me + kiểm tra `IsActive`, đăng xuất `POST`, trang `AccessDenied` (HTTP 403).
+3. **Phân quyền 3 Role & Layout Dashboard:** Tạo `_DashboardLayout.cshtml`, `_DashboardMenu.cshtml` và `DashboardController` riêng cho `Areas/Driver`, `Areas/Shipper`, `Areas/Admin` bảo vệ bằng `[Authorize(Roles = ...)]`.
+4. **Kiểm thử tự động (`TruckLink.Tests`):** Khởi tạo project test xUnit + `WebApplicationFactory` chạy trên DB test `TruckLinkDb_Test`; **6/6 test passed** (`Phase4AuthTests`).
 
 ---
 

@@ -1,0 +1,31 @@
+@model Tuple<string, string>
+@using TruckLink.Constants
+@{
+    var area = Model.Item1;
+    var controller = Model.Item2;
+    string NavClass(string targetController) =>
+        string.Equals(controller, targetController, StringComparison.OrdinalIgnoreCase)
+            ? "tl-dash-link active"
+            : "tl-dash-link";
+}
+
+<ul class="nav flex-column gap-1">
+    @if (area == AppRoles.Driver)
+    {
+        <li class="nav-item">
+            <a class="@NavClass("Dashboard")" asp-area="Driver" asp-controller="Dashboard" asp-action="Index">Tổng quan Tài xế</a>
+        </li>
+    }
+    else if (area == AppRoles.Shipper)
+    {
+        <li class="nav-item">
+            <a class="@NavClass("Dashboard")" asp-area="Shipper" asp-controller="Dashboard" asp-action="Index">Tổng quan Chủ hàng</a>
+        </li>
+    }
+    else if (area == AppRoles.Admin)
+    {
+        <li class="nav-item">
+            <a class="@NavClass("Dashboard")" asp-area="Admin" asp-controller="Dashboard" asp-action="Index">Tổng quan Quản trị</a>
+        </li>
+    }
+</ul>

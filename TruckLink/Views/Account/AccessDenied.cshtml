@@ -1,0 +1,35 @@
+@{
+    ViewData["Title"] = "Không có quyền truy cập";
+}
+
+<section class="tl-section">
+    <div class="container">
+        <div class="row justify-content-center">
+            <div class="col-lg-6">
+                <div class="tl-auth-card p-4 p-md-5 text-center">
+                    <span class="badge bg-danger bg-opacity-10 text-danger px-3 py-2 mb-3">HTTP 403 • Truy cập bị từ chối</span>
+                    <h1 class="h3 fw-bold text-dark mb-3">Bạn không có quyền truy cập khu vực này</h1>
+                    <p class="text-secondary mb-4">
+                        Tài khoản hiện tại không thuộc nhóm vai trò được phép mở đường dẫn này.
+                        Nếu bạn cần chuyển tài khoản, vui lòng đăng xuất và đăng nhập lại.
+                    </p>
+                    <div class="d-flex flex-wrap justify-content-center gap-2">
+                        <a class="btn btn-tl-primary" asp-area="" asp-controller="Home" asp-action="Index">Về Trang chủ</a>
+                        @if (User.IsInRole(TruckLink.Constants.AppRoles.Driver))
+                        {
+                            <a class="btn btn-tl-outline" asp-area="Driver" asp-controller="Dashboard" asp-action="Index">Về Dashboard Tài xế</a>
+                        }
+                        else if (User.IsInRole(TruckLink.Constants.AppRoles.Shipper))
+                        {
+                            <a class="btn btn-tl-outline" asp-area="Shipper" asp-controller="Dashboard" asp-action="Index">Về Dashboard Chủ hàng</a>
+                        }
+                        else if (User.IsInRole(TruckLink.Constants.AppRoles.Admin))
+                        {
+                            <a class="btn btn-tl-outline" asp-area="Admin" asp-controller="Dashboard" asp-action="Index">Về Dashboard Admin</a>
+                        }
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>

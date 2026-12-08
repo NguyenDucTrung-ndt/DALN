@@ -1,39 +1,107 @@
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using TruckLink.Constants;
+using TruckLink.Data;
+using TruckLink.Models.Entities;
+using TruckLink.Models.Enums;
 using TruckLink.ViewModels;
 
 namespace TruckLink.Controllers;
 
-/// <summary>
-/// Controller xử lý giao diện Đăng nhập và Đăng ký ở Giai đoạn 2.
-/// Không thực hiện xác thực giả lập; nghiệp vụ Identity thật sẽ triển khai ở Giai đoạn 4.
-/// </summary>
 public class AccountController : Controller
 {
-    [HttpGet]
-    public IActionResult Login()
+    private readonly UserManager<ApplicationUser> _userManager;
+    private readonly SignInManager<ApplicationUser> _signInManager;
+    private readonly ApplicationDbContext _dbContext;
+    private readonly ILogger<AccountController> _logger;
+
+    public AccountController(
+        UserManager<ApplicationUser> userManager,
+        SignInManager<ApplicationUser> signInManager,
+        ApplicationDbContext dbContext,
+        ILogger<AccountController> logger)
     {
-        return View(new LoginUiViewModel());
+        _userManager = userManager;
+        _signInManager = signInManager;
+        _dbContext = dbContext;
+        _logger = logger;
+    }
+
+    [HttpGet]
+    [AllowAnonymous]
+    public async Task<IActionResult> Login(string? returnUrl = null)
+    {
+        if (User.Identity?.IsAuthenticated == true)
+        {
+            return await RedirectToDashboardByCurrentUserAsync();
+        }
+
+        return View(new LoginUiViewModel { ReturnUrl = returnUrl });
     }
 
     [HttpPost]
+    [AllowAnonymous]
     [ValidateAntiForgeryToken]
-    public IActionResult Login(LoginUiViewModel model)
+    public async Task<IActionResult> Login(LoginUiViewModel model)
     {
         if (!ModelState.IsValid)
         {
             return View(model);
         }
 
-        TempData["AuthPhaseNotice"] = "Biểu mẫu đăng nhập hợp lệ ở mức giao diện (Giai đoạn 2). Nghiệp vụ xác thực tài khoản và phân quyền bằng ASP.NET Core Identity sẽ được kích hoạt ở Giai đoạn 4.";
+        var email = model.Email.Trim();
+        var user = await _userManager.FindByEmailAsync(email);
+        if (user == null)
+        {
+            ModelState.AddModelError(string.Empty, "Email hoặc mật khẩu không chính xác.");
+            return View(model);
+        }
+
+        if (!user.IsActive)
+        {
+            ModelState.AddModelError(string.Empty, "Tài khoản của bạn hiện đang bị khóa. Vui lòng liên hệ Quản trị viên.");
+            return View(model);
+        }
+
+        var result = await _signInManager.PasswordSignInAsync(
+            user,
+            model.Password,
+            model.RememberMe,
+            lockoutOnFailure: true);
+
+        if (result.Succeeded)
+        {
+            if (!string.IsNullOrWhiteSpace(model.ReturnUrl) && Url.IsLocalUrl(model.ReturnUrl))
+            {
+                return Redirect(model.ReturnUrl);
+            }
+
+            return await RedirectToDashboardByUserAsync(user);
+        }
+
+        if (result.IsLockedOut)
+        {
+            ModelState.AddModelError(string.Empty, "Tài khoản tạm thời bị khóa do đăng nhập sai nhiều lần. Vui lòng thử lại sau 15 phút.");
+            return View(model);
+        }
+
+        ModelState.AddModelError(string.Empty, "Email hoặc mật khẩu không chính xác.");
         return View(model);
     }
 
     [HttpGet]
-    public IActionResult Register(string? role)
+    [AllowAnonymous]
+    public async Task<IActionResult> Register(string? role)
     {
-        var normalizedRole = string.Equals(role, "Shipper", StringComparison.OrdinalIgnoreCase)
-            ? "Shipper"
-            : "Driver";
+        if (User.Identity?.IsAuthenticated == true)
+        {
+            return await RedirectToDashboardByCurrentUserAsync();
+        }
+
+        var normalizedRole = string.Equals(role, AppRoles.Shipper, StringComparison.OrdinalIgnoreCase)
+            ? AppRoles.Shipper
+            : AppRoles.Driver;
 
         return View(new RegisterUiViewModel
         {
@@ -42,16 +110,149 @@ public class AccountController : Controller
     }
 
     [HttpPost]
+    [AllowAnonymous]
     [ValidateAntiForgeryToken]
-    public IActionResult Register(RegisterUiViewModel model)
+    public async Task<IActionResult> Register(RegisterUiViewModel model)
     {
         if (!ModelState.IsValid)
         {
             return View(model);
         }
 
-        var roleDisplay = model.SelectedRole == "Shipper" ? "Chủ hàng (Shipper)" : "Tài xế (Driver)";
-        TempData["AuthPhaseNotice"] = $"Biểu mẫu đăng ký {roleDisplay} hợp lệ ở mức giao diện (Giai đoạn 2). Chức năng tạo tài khoản và lưu SQL Server sẽ được kích hoạt ở Giai đoạn 4.";
-        return View(model);
+        // Bảo vệ tuyệt đối: chỉ cho phép đăng ký Driver hoặc Shipper.
+        if (model.SelectedRole != AppRoles.Driver && model.SelectedRole != AppRoles.Shipper)
+        {
+            ModelState.AddModelError(nameof(model.SelectedRole), "Loại tài khoản không hợp lệ.");
+            return View(model);
+        }
+
+        var email = model.Email.Trim();
+        var existingUser = await _userManager.FindByEmailAsync(email);
+        if (existingUser != null)
+        {
+            ModelState.AddModelError(nameof(model.Email), $"Email '{email}' đã được sử dụng cho một tài khoản khác.");
+            return View(model);
+        }
+
+        await using var transaction = await _dbContext.Database.BeginTransactionAsync();
+        try
+        {
+            var user = new ApplicationUser
+            {
+                UserName = email,
+                Email = email,
+                PhoneNumber = model.PhoneNumber.Trim(),
+                FullName = model.FullName.Trim(),
+                Address = model.Address?.Trim(),
+                IsActive = true,
+                CreatedAt = DateTime.UtcNow
+            };
+
+            var createResult = await _userManager.CreateAsync(user, model.Password);
+            if (!createResult.Succeeded)
+            {
+                foreach (var error in createResult.Errors)
+                {
+                    ModelState.AddModelError(string.Empty, error.Description);
+                }
+                await transaction.RollbackAsync();
+                return View(model);
+            }
+
+            var roleResult = await _userManager.AddToRoleAsync(user, model.SelectedRole);
+            if (!roleResult.Succeeded)
+            {
+                foreach (var error in roleResult.Errors)
+                {
+                    ModelState.AddModelError(string.Empty, error.Description);
+                }
+                await transaction.RollbackAsync();
+                return View(model);
+            }
+
+            if (model.SelectedRole == AppRoles.Driver)
+            {
+                _dbContext.Drivers.Add(new Driver
+                {
+                    UserId = user.Id,
+                    VerificationStatus = AccountVerificationStatus.Pending,
+                    CreatedAt = DateTime.UtcNow
+                });
+            }
+            else
+            {
+                _dbContext.Shippers.Add(new Shipper
+                {
+                    UserId = user.Id,
+                    CompanyName = model.FullName.Trim(),
+                    ShipperType = ShipperType.Individual,
+                    BusinessAddress = model.Address!.Trim(),
+                    ContactPhone = model.PhoneNumber.Trim(),
+                    VerificationStatus = AccountVerificationStatus.Pending,
+                    CreatedAt = DateTime.UtcNow
+                });
+            }
+
+            await _dbContext.SaveChangesAsync();
+            await transaction.CommitAsync();
+
+            await _signInManager.SignInAsync(user, isPersistent: false);
+            return await RedirectToDashboardByUserAsync(user);
+        }
+        catch (Exception ex)
+        {
+            await transaction.RollbackAsync();
+            _logger.LogError(ex, "Lỗi không mong muốn khi đăng ký tài khoản mới.");
+            ModelState.AddModelError(string.Empty, "Không thể hoàn tất đăng ký lúc này. Vui lòng thử lại sau.");
+            return View(model);
+        }
+    }
+
+    [HttpPost]
+    [Authorize]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Logout()
+    {
+        await _signInManager.SignOutAsync();
+        return RedirectToAction("Index", "Home", new { area = "" });
+    }
+
+    [HttpGet]
+    [AllowAnonymous]
+    public IActionResult AccessDenied()
+    {
+        Response.StatusCode = StatusCodes.Status403Forbidden;
+        return View();
+    }
+
+    private async Task<IActionResult> RedirectToDashboardByCurrentUserAsync()
+    {
+        var user = await _userManager.GetUserAsync(User);
+        if (user == null)
+        {
+            await _signInManager.SignOutAsync();
+            return RedirectToAction(nameof(Login));
+        }
+        return await RedirectToDashboardByUserAsync(user);
+    }
+
+    private async Task<IActionResult> RedirectToDashboardByUserAsync(ApplicationUser user)
+    {
+        if (await _userManager.IsInRoleAsync(user, AppRoles.Admin))
+        {
+            return RedirectToAction("Index", "Dashboard", new { area = AppRoles.Admin });
+        }
+
+        if (await _userManager.IsInRoleAsync(user, AppRoles.Driver))
+        {
+            return RedirectToAction("Index", "Dashboard", new { area = AppRoles.Driver });
+        }
+
+        if (await _userManager.IsInRoleAsync(user, AppRoles.Shipper))
+        {
+            return RedirectToAction("Index", "Dashboard", new { area = AppRoles.Shipper });
+        }
+
+        return RedirectToAction("Index", "Home", new { area = "" });
     }
 }
