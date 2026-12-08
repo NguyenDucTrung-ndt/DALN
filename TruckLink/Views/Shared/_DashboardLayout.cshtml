@@ -72,7 +72,10 @@
                 </div>
 
                 <div class="d-flex align-items-center gap-2 gap-md-3">
-                    <span id="tl-notif-holder"></span>
+                    <a id="tl-notif-holder" class="btn btn-sm btn-outline-primary position-relative" asp-area="" asp-controller="Notifications" asp-action="Index">
+                        Thông báo
+                        <span id="tl-notif-badge" class="badge rounded-pill bg-danger ms-1 d-none">0</span>
+                    </a>
                     <span class="small text-secondary d-none d-sm-inline">@User.Identity?.Name</span>
                     <a class="btn btn-sm btn-tl-outline" asp-area="" asp-controller="Home" asp-action="Index">Trang chủ</a>
                 </div>

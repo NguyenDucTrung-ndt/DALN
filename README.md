@@ -35,7 +35,7 @@
 | **5** | Phân hệ Driver: Dashboard, Hồ sơ, Giấy tờ & Quản lý đa phương tiện | **Hoàn thành** |
 | **6** | Phân hệ Shipper: Dashboard, Hồ sơ, Đăng chuyến & Quản lý chuyến | **Hoàn thành** |
 | **7** | Marketplace Tìm kiếm, Lọc đa tiêu chí & Matching xe cho Tài xế | **Hoàn thành** |
-| **8** | Nghiệp vụ Nhận chuyến FCFS, chống đồng thời & hiển thị thông tin tài xế | Chưa triển khai |
+| **8** | Nghiệp vụ Nhận chuyến FCFS, chống đồng thời & hiển thị thông tin tài xế | **Hoàn thành** |
 | **9** | Quản lý quá trình vận chuyển (9 trạng thái, ảnh bàn giao, lịch sử) | Chưa triển khai |
 | **10** | Trang Quản trị Admin (Thống kê, Kiểm duyệt, Danh mục xe, Khiếu nại, Audit Log) | Chưa triển khai |
 | **11** | SignalR thời gian thực, Hoàn thiện UI/UX, Kiểm thử, Bảo mật, Tối ưu & Triển khai | Chưa triển khai |
@@ -106,6 +106,11 @@
 
 1. **Dịch vụ Matching Phương tiện (`IVehicleMatchingService`):** Đối chiếu tại tầng Backend theo loại xe, kiểu thùng, tải trọng tối thiểu, Container (20ft/40ft/45ft) và kích thước/thể tích thùng; dịch bộ lọc thành SQL `EXISTS` subquery hiệu năng cao.
 2. **Marketplace (`Areas/Driver/MarketplaceController`):** Hiển thị chuyến `Open` phân trang server-side; lọc đa tiêu chí (Tỉnh đi/đến, loại xe, kiểu thùng, tải trọng, giá cước, ngày lấy hàng, loại hàng, lọc theo xe đã duyệt); sắp xếp theo giá/ngày đăng/ngày lấy; chi tiết chuyến đánh giá mức tương thích từng xe (`10/10` test passed).
+
+### Giai đoạn 8 – Nhận chuyến FCFS & Quản lý Đặt chuyến (Hoàn thành)
+
+1. **Dịch vụ Đặt chuyến chống xung đột (`IBookingService`):** Triển khai cơ chế First-Come, First-Served trong Transaction kết hợp `RowVersion` và Filtered Unique Index `UX_Bookings_Shipment_Active`; kiểm tra đủ 7 điều kiện/trường hợp lỗi (xác minh tài xế, quyền sở hữu xe, trạng thái xe, matching, chuyến đã nhận/hủy, xung đột đồng thời, lỗi DB).
+2. **Thông báo & Lịch sử Đặt chuyến:** Tạo `INotificationService`, `NotificationsController` (đánh dấu đã đọc, đếm chưa đọc trên header) và `TripsController` cho Tài xế; mở hiển thị thông tin tài xế (họ tên, SĐT, ảnh, biển số, tải trọng) cho Chủ hàng chỉ sau khi nhận chuyến thành công (`12/12` test passed, gồm test 4 tài xế nhận cùng lúc).
 
 ---
 

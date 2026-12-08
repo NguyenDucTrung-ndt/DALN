@@ -85,3 +85,18 @@ document.addEventListener("DOMContentLoaded", function () {
         vehicleTypeSelect.addEventListener("change", syncContainerVisibility);
     }
 });
+
+document.addEventListener("DOMContentLoaded", function () {
+    var badge = document.getElementById("tl-notif-badge");
+    if (badge) {
+        fetch("/Notifications/UnreadCount", { credentials: "same-origin" })
+            .then(function (res) { return res.ok ? res.json() : null; })
+            .then(function (data) {
+                if (data && typeof data.count === "number" && data.count > 0) {
+                    badge.textContent = data.count > 99 ? "99+" : String(data.count);
+                    badge.classList.remove("d-none");
+                }
+            })
+            .catch(function () { });
+    }
+});

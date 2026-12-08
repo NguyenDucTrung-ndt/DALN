@@ -1,0 +1,75 @@
+@model Shipment
+@using TruckLink.Helpers
+@{
+    ViewData["Title"] = $"Chuyến {Model.ShipmentCode}";
+    var (badge, label) = ShipmentStatusHelper.GetBadge(Model.Status);
+}
+
+<div class="tl-card p-4 mb-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <div>
+            <div class="d-flex align-items-center gap-2 mb-1">
+                <h1 class="h4 fw-bold text-dark mb-0">@Model.ShipmentCode • @Model.PickupProvince → @Model.DeliveryProvince</h1>
+                <span class="badge @badge">@label</span>
+            </div>
+            <div class="small text-secondary">Giá cước chốt: <strong class="text-primary">@Model.OfferedPrice.ToString("N0") VNĐ</strong></div>
+        </div>
+        <a class="btn btn-sm btn-tl-outline" asp-action="Index">Danh sách chuyến của tôi</a>
+    </div>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-7">
+        <div class="tl-card p-4 mb-4">
+            <h2 class="h5 fw-bold text-dark mb-3">Thông tin giao nhận</h2>
+            <dl class="row small mb-0">
+                <dt class="col-sm-4 text-secondary">Hàng hóa</dt>
+                <dd class="col-sm-8 fw-semibold">@Model.CargoName (@Model.WeightTons.ToString("0.##") tấn)</dd>
+
+                <dt class="col-sm-4 text-secondary">Điểm lấy hàng</dt>
+                <dd class="col-sm-8">@Model.PickupAddress, <strong>@Model.PickupProvince</strong> (@Model.PickupTime.ToString("dd/MM/yyyy HH:mm"))</dd>
+
+                <dt class="col-sm-4 text-secondary">Điểm giao hàng</dt>
+                <dd class="col-sm-8">@Model.DeliveryAddress, <strong>@Model.DeliveryProvince</strong> (@Model.ExpectedDeliveryTime.ToString("dd/MM/yyyy HH:mm"))</dd>
+
+                <dt class="col-sm-4 text-secondary">Chủ hàng</dt>
+                <dd class="col-sm-8">@(Model.Shipper.CompanyName ?? Model.Shipper.User.FullName) • SĐT: <strong>@Model.Shipper.ContactPhone</strong></dd>
+
+                @if (Model.AssignedVehicle != null)
+                {
+                    <dt class="col-sm-4 text-secondary">Phương tiện thực hiện</dt>
+                    <dd class="col-sm-8">@Model.AssignedVehicle.LicensePlate (@Model.AssignedVehicle.VehicleType.Name • @Model.AssignedVehicle.BodyType.Name)</dd>
+                }
+            </dl>
+        </div>
+
+        <div class="tl-card p-4">
+            <h2 class="h5 fw-bold text-dark mb-3">Lịch sử trạng thái</h2>
+            <div class="list-group list-group-flush">
+                @foreach (var h in Model.StatusHistories)
+                {
+                    var (hb, hl) = ShipmentStatusHelper.GetBadge(h.NewStatus);
+                    <div class="list-group-item px-0">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <span class="badge @hb">@hl</span>
+                            <span class="small text-secondary">@h.ChangedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</span>
+                        </div>
+                        @if (!string.IsNullOrWhiteSpace(h.Note))
+                        {
+                            <div class="small mt-1">@h.Note</div>
+                        }
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-5">
+        <div class="tl-card p-4">
+            <h2 class="h5 fw-bold text-dark mb-2">Cập nhật tiến độ vận chuyển</h2>
+            <p class="small text-secondary mb-0">
+                Các nút cập nhật quá trình vận chuyển (Đang đến lấy hàng, Đã lấy hàng, Đang vận chuyển, Đã giao hàng + ảnh minh chứng) sẽ được kích hoạt ngay ở Giai đoạn 9.
+            </p>
+        </div>
+    </div>
+</div>

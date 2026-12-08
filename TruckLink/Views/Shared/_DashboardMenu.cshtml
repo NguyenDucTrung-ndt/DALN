@@ -24,6 +24,9 @@
         <li class="nav-item">
             <a class="@NavClass("Marketplace")" asp-area="Driver" asp-controller="Marketplace" asp-action="Index">Tìm chuyến (Marketplace)</a>
         </li>
+        <li class="nav-item">
+            <a class="@NavClass("Trips")" asp-area="Driver" asp-controller="Trips" asp-action="Index">Chuyến của tôi</a>
+        </li>
     }
     else if (area == AppRoles.Shipper)
     {
