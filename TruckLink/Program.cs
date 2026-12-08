@@ -53,6 +53,7 @@ builder.Services.AddScoped<IFileStorageService, LocalFileStorageService>();
 builder.Services.AddScoped<IVehicleMatchingService, VehicleMatchingService>();
 builder.Services.AddScoped<INotificationService, NotificationService>();
 builder.Services.AddScoped<IBookingService, BookingService>();
+builder.Services.AddScoped<IShipmentLifecycleService, ShipmentLifecycleService>();
 
 builder.Services.AddControllersWithViews();
 

@@ -20,6 +20,18 @@
             {
                 <a class="btn btn-sm btn-tl-primary" asp-action="Edit" asp-route-id="@Model.Id">Chỉnh sửa</a>
             }
+            @if (Model.Status == ShipmentStatus.Delivered)
+            {
+                <form asp-action="ConfirmCompleted" asp-route-id="@Model.Id" method="post" class="d-inline">
+                    <button type="submit" class="btn btn-sm btn-success fw-semibold">Xác nhận hoàn thành</button>
+                </form>
+            }
+            @if (Model.Status is ShipmentStatus.Assigned or ShipmentStatus.GoingToPickup or ShipmentStatus.PickedUp or ShipmentStatus.InTransit or ShipmentStatus.Delivered)
+            {
+                <button type="button" class="btn btn-sm btn-outline-warning text-dark" data-bs-toggle="modal" data-bs-target="#shipperDisputeModal">
+                    Báo cáo sự cố / Khiếu nại
+                </button>
+            }
             @if (Model.Status == ShipmentStatus.Open || Model.Status == ShipmentStatus.Assigned)
             {
                 <button type="button" class="btn btn-sm btn-outline-danger" data-bs-toggle="modal" data-bs-target="#cancelShipmentModal">
@@ -156,8 +168,95 @@
                 </p>
             }
         </div>
+
+        @if (Model.Status == ShipmentStatus.Completed && Model.AssignedDriver != null)
+        {
+            var hasReviewed = (bool)(ViewBag.HasReviewed ?? false);
+            <div class="tl-card p-4">
+                <h2 class="h5 fw-bold text-dark mb-3">Đánh giá tài xế</h2>
+                @if (hasReviewed)
+                {
+                    var myReview = Model.Reviews.FirstOrDefault();
+                    <div class="alert alert-success small mb-0">
+                        Bạn đã đánh giá <strong>@(myReview?.Rating ?? 5) / 5 sao</strong>.
+                        @if (!string.IsNullOrWhiteSpace(myReview?.Comment))
+                        {
+                            <div class="mt-1">"@myReview.Comment"</div>
+                        }
+                    </div>
+                }
+                else
+                {
+                    <form asp-area="Shipper" asp-controller="Reviews" asp-action="Create" method="post">
+                        <input type="hidden" name="shipmentId" value="@Model.Id" />
+                        <div class="mb-3">
+                            <label class="form-label small fw-medium" for="rating">Số sao</label>
+                            <select id="rating" name="rating" class="form-select tl-form-control">
+                                <option value="5">5 sao – Rất hài lòng</option>
+                                <option value="4">4 sao – Tốt</option>
+                                <option value="3">3 sao – Bình thường</option>
+                                <option value="2">2 sao – Chưa đạt</option>
+                                <option value="1">1 sao – Kém</option>
+                            </select>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label small fw-medium" for="comment">Nhận xét</label>
+                            <textarea id="comment" name="comment" rows="2" class="form-control" maxlength="1000" placeholder="Chia sẻ trải nghiệm giao nhận..."></textarea>
+                        </div>
+                        <div class="d-grid">
+                            <button type="submit" class="btn btn-tl-primary btn-sm">Gửi đánh giá</button>
+                        </div>
+                    </form>
+                }
+            </div>
+        }
     </div>
 </div>
+
+@if (Model.Status is ShipmentStatus.Assigned or ShipmentStatus.GoingToPickup or ShipmentStatus.PickedUp or ShipmentStatus.InTransit or ShipmentStatus.Delivered)
+{
+    <div class="modal fade" id="shipperDisputeModal" tabindex="-1" aria-labelledby="shipperDisputeModalLabel" aria-hidden="true">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <form asp-area="Shipper" asp-controller="Complaints" asp-action="Create" method="post" enctype="multipart/form-data">
+                    <input type="hidden" name="shipmentId" value="@Model.Id" />
+                    <div class="modal-header">
+                        <h5 class="modal-title fw-bold" id="shipperDisputeModalLabel">Báo cáo sự cố / Khiếu nại @Model.ShipmentCode</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+                    </div>
+                    <div class="modal-body">
+                        <div class="mb-3">
+                            <label class="form-label small fw-medium" for="shpCat">Danh mục sự cố</label>
+                            <select id="shpCat" name="category" class="form-select tl-form-control">
+                                <option value="@((byte)ComplaintCategory.CargoDamage)">Hàng hóa hư hỏng / mất mát</option>
+                                <option value="@((byte)ComplaintCategory.LateDelivery)">Giao hàng chậm trễ</option>
+                                <option value="@((byte)ComplaintCategory.Behavior)">Thái độ / vi phạm quy trình</option>
+                                <option value="@((byte)ComplaintCategory.Payment)">Tranh chấp cước phí</option>
+                                <option value="@((byte)ComplaintCategory.Other)">Khác</option>
+                            </select>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label small fw-medium" for="shpTitle">Tiêu đề</label>
+                            <input id="shpTitle" name="title" class="form-control tl-form-control" required maxlength="200" />
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label small fw-medium" for="shpDesc">Mô tả chi tiết</label>
+                            <textarea id="shpDesc" name="description" rows="3" class="form-control" required maxlength="2000"></textarea>
+                        </div>
+                        <div>
+                            <label class="form-label small fw-medium" for="shpEvidence">Ảnh bằng chứng (tùy chọn)</label>
+                            <input id="shpEvidence" name="evidenceImage" type="file" accept=".jpg,.jpeg,.png,.webp" class="form-control" />
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-sm btn-tl-outline" data-bs-dismiss="modal">Đóng</button>
+                        <button type="submit" class="btn btn-sm btn-danger">Gửi khiếu nại</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+}
 
 <!-- Modal hủy chuyến -->
 @if (Model.Status == ShipmentStatus.Open || Model.Status == ShipmentStatus.Assigned)

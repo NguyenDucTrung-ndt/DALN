@@ -18,11 +18,16 @@ public class ShipmentsController : Controller
 {
     private readonly ApplicationDbContext _dbContext;
     private readonly IFileStorageService _fileStorageService;
+    private readonly IShipmentLifecycleService _lifecycleService;
 
-    public ShipmentsController(ApplicationDbContext dbContext, IFileStorageService fileStorageService)
+    public ShipmentsController(
+        ApplicationDbContext dbContext,
+        IFileStorageService fileStorageService,
+        IShipmentLifecycleService lifecycleService)
     {
         _dbContext = dbContext;
         _fileStorageService = fileStorageService;
+        _lifecycleService = lifecycleService;
     }
 
     public async Task<IActionResult> Index([FromQuery] ShipperShipmentFilterViewModel filter)
@@ -390,6 +395,7 @@ public class ShipmentsController : Controller
                 .ThenInclude(r => r.RequiredBodyType)
             .Include(s => s.StatusHistories.OrderByDescending(h => h.ChangedAt))
                 .ThenInclude(h => h.ChangedByUser)
+            .Include(s => s.Reviews)
             .FirstOrDefaultAsync(s => s.Id == id);
 
         if (shipment == null)
@@ -421,7 +427,23 @@ public class ShipmentsController : Controller
             }
         }
 
+        ViewBag.HasReviewed = shipment.Reviews.Any(r => r.ReviewerUserId == shipper.UserId);
         return View(shipment);
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> ConfirmCompleted(int id, string? note)
+    {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrWhiteSpace(userId))
+        {
+            return Challenge();
+        }
+
+        var result = await _lifecycleService.ShipperConfirmCompletedAsync(id, userId, note);
+        TempData[result.Succeeded ? "SuccessMessage" : "ErrorMessage"] = result.Message;
+        return RedirectToAction(nameof(Details), new { id });
     }
 
     [HttpPost]

@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using TruckLink.Constants;
 using TruckLink.Data;
+using TruckLink.Models.Enums;
 using TruckLink.Services.Interfaces;
 
 namespace TruckLink.Areas.Driver.Controllers;
@@ -14,11 +15,16 @@ public class TripsController : Controller
 {
     private readonly ApplicationDbContext _dbContext;
     private readonly IBookingService _bookingService;
+    private readonly IShipmentLifecycleService _lifecycleService;
 
-    public TripsController(ApplicationDbContext dbContext, IBookingService bookingService)
+    public TripsController(
+        ApplicationDbContext dbContext,
+        IBookingService bookingService,
+        IShipmentLifecycleService lifecycleService)
     {
         _dbContext = dbContext;
         _bookingService = bookingService;
+        _lifecycleService = lifecycleService;
     }
 
     [HttpGet]
@@ -119,5 +125,40 @@ public class TripsController : Controller
         }
 
         return View(shipment);
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> UpdateStatus(int id, ShipmentStatus targetStatus, string? note, IFormFile? proofImage)
+    {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrWhiteSpace(userId))
+        {
+            return Challenge();
+        }
+
+        var result = await _lifecycleService.DriverAdvanceStatusAsync(id, userId, targetStatus, note, proofImage);
+        TempData[result.Succeeded ? "SuccessMessage" : "ErrorMessage"] = result.Message;
+        return RedirectToAction(nameof(Details), new { id });
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> ReportIssue(
+        int id,
+        ComplaintCategory category,
+        string title,
+        string description,
+        IFormFile? evidenceImage)
+    {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrWhiteSpace(userId))
+        {
+            return Challenge();
+        }
+
+        var result = await _lifecycleService.ReportDisputeAsync(id, userId, category, title, description, evidenceImage);
+        TempData[result.Succeeded ? "SuccessMessage" : "ErrorMessage"] = result.Message;
+        return RedirectToAction(nameof(Details), new { id });
     }
 }

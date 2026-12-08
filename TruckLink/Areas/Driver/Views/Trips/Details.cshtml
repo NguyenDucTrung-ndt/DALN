@@ -3,6 +3,21 @@
 @{
     ViewData["Title"] = $"Chuyến {Model.ShipmentCode}";
     var (badge, label) = ShipmentStatusHelper.GetBadge(Model.Status);
+
+    (ShipmentStatus? NextStatus, string ButtonText, bool AllowProofImage) nextAction = Model.Status switch
+    {
+        ShipmentStatus.Assigned => (ShipmentStatus.GoingToPickup, "Xác nhận đang đến lấy hàng", false),
+        ShipmentStatus.GoingToPickup => (ShipmentStatus.PickedUp, "Xác nhận đã lấy hàng", true),
+        ShipmentStatus.PickedUp => (ShipmentStatus.InTransit, "Bắt đầu vận chuyển", false),
+        ShipmentStatus.InTransit => (ShipmentStatus.Delivered, "Xác nhận đã giao hàng", true),
+        _ => (null, string.Empty, false)
+    };
+
+    var canReportIssue = Model.Status is ShipmentStatus.Assigned
+        or ShipmentStatus.GoingToPickup
+        or ShipmentStatus.PickedUp
+        or ShipmentStatus.InTransit
+        or ShipmentStatus.Delivered;
 }
 
 <div class="tl-card p-4 mb-4">
@@ -19,7 +34,66 @@
 </div>
 
 <div class="row g-4">
-    <div class="col-lg-7">
+    <div class="col-lg-5 order-lg-2">
+        <div class="tl-card p-4 mb-4">
+            <h2 class="h5 fw-bold text-dark mb-3">Cập nhật quá trình vận chuyển</h2>
+
+            @if (nextAction.NextStatus.HasValue)
+            {
+                <form asp-action="UpdateStatus" asp-route-id="@Model.Id" method="post" enctype="multipart/form-data">
+                    <input type="hidden" name="targetStatus" value="@((byte)nextAction.NextStatus.Value)" />
+
+                    @if (nextAction.AllowProofImage)
+                    {
+                        <div class="mb-3">
+                            <label class="form-label fw-medium small" for="proofImage">
+                                Ảnh xác nhận @(nextAction.NextStatus == ShipmentStatus.Delivered ? "giao hàng" : "lấy hàng")
+                            </label>
+                            <input id="proofImage" name="proofImage" type="file" accept=".jpg,.jpeg,.png,.webp" class="form-control" />
+                        </div>
+                    }
+
+                    <div class="mb-3">
+                        <label class="form-label fw-medium small" for="note">Ghi chú tiến độ / sự cố (nếu có)</label>
+                        <textarea id="note" name="note" rows="2" class="form-control" placeholder="VD: Đã đến kho, hàng nguyên đai nguyên kiện..."></textarea>
+                    </div>
+
+                    <div class="d-grid mb-3">
+                        <button type="submit" class="btn btn-tl-primary btn-lg">@nextAction.ButtonText</button>
+                    </div>
+                </form>
+            }
+            else if (Model.Status == ShipmentStatus.Delivered)
+            {
+                <div class="alert alert-info small mb-3">
+                    Bạn đã báo giao hàng thành công. Đang chờ Chủ hàng xác nhận hoàn thành chuyến.
+                </div>
+            }
+            else if (Model.Status == ShipmentStatus.Completed)
+            {
+                <div class="alert alert-success small mb-0">
+                    Chuyến hàng đã hoàn thành. Cảm ơn bạn đã vận chuyển an toàn!
+                </div>
+            }
+            else
+            {
+                <div class="alert alert-secondary small mb-0">
+                    Chuyến hàng đang ở trạng thái <strong>@label</strong>.
+                </div>
+            }
+
+            @if (canReportIssue)
+            {
+                <div class="d-grid pt-2 border-top">
+                    <button type="button" class="btn btn-outline-danger btn-sm" data-bs-toggle="modal" data-bs-target="#driverIssueModal">
+                        Báo cáo sự cố / Khiếu nại
+                    </button>
+                </div>
+            }
+        </div>
+    </div>
+
+    <div class="col-lg-7 order-lg-1">
         <div class="tl-card p-4 mb-4">
             <h2 class="h5 fw-bold text-dark mb-3">Thông tin giao nhận</h2>
             <dl class="row small mb-0">
@@ -58,18 +132,58 @@
                         {
                             <div class="small mt-1">@h.Note</div>
                         }
+                        @if (!string.IsNullOrWhiteSpace(h.ProofImageUrl))
+                        {
+                            <div class="mt-2">
+                                <a href="@h.ProofImageUrl" target="_blank" class="small fw-semibold">Xem ảnh minh chứng</a>
+                            </div>
+                        }
                     </div>
                 }
             </div>
         </div>
     </div>
+</div>
 
-    <div class="col-lg-5">
-        <div class="tl-card p-4">
-            <h2 class="h5 fw-bold text-dark mb-2">Cập nhật tiến độ vận chuyển</h2>
-            <p class="small text-secondary mb-0">
-                Các nút cập nhật quá trình vận chuyển (Đang đến lấy hàng, Đã lấy hàng, Đang vận chuyển, Đã giao hàng + ảnh minh chứng) sẽ được kích hoạt ngay ở Giai đoạn 9.
-            </p>
+@if (canReportIssue)
+{
+    <div class="modal fade" id="driverIssueModal" tabindex="-1" aria-labelledby="driverIssueModalLabel" aria-hidden="true">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <form asp-action="ReportIssue" asp-route-id="@Model.Id" method="post" enctype="multipart/form-data">
+                    <div class="modal-header">
+                        <h5 class="modal-title fw-bold" id="driverIssueModalLabel">Báo cáo sự cố / Khiếu nại</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+                    </div>
+                    <div class="modal-body">
+                        <div class="mb-3">
+                            <label class="form-label small fw-medium" for="drvCategory">Loại sự cố</label>
+                            <select id="drvCategory" name="category" class="form-select tl-form-control">
+                                <option value="@((byte)ComplaintCategory.CargoDamage)">Hư hỏng / Sai quy cách hàng hóa</option>
+                                <option value="@((byte)ComplaintCategory.LateDelivery)">Chờ bốc dỡ / Kẹt lịch</option>
+                                <option value="@((byte)ComplaintCategory.Payment)">Vấn đề thanh toán cước</option>
+                                <option value="@((byte)ComplaintCategory.Other)">Sự cố khác</option>
+                            </select>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label small fw-medium" for="drvTitle">Tiêu đề</label>
+                            <input id="drvTitle" name="title" class="form-control tl-form-control" required maxlength="200" />
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label small fw-medium" for="drvDesc">Mô tả chi tiết</label>
+                            <textarea id="drvDesc" name="description" rows="3" class="form-control" required maxlength="2000"></textarea>
+                        </div>
+                        <div>
+                            <label class="form-label small fw-medium" for="drvEvidence">Ảnh bằng chứng (tùy chọn)</label>
+                            <input id="drvEvidence" name="evidenceImage" type="file" accept=".jpg,.jpeg,.png,.webp" class="form-control" />
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-sm btn-tl-outline" data-bs-dismiss="modal">Đóng</button>
+                        <button type="submit" class="btn btn-sm btn-danger">Gửi báo cáo</button>
+                    </div>
+                </form>
+            </div>
         </div>
     </div>
-</div>
+}
