@@ -1,0 +1,140 @@
+@model RegisterUiViewModel
+@{
+    ViewData["Title"] = "Đăng ký tài khoản";
+    var isShipper = Model.SelectedRole == "Shipper";
+}
+
+<section class="tl-auth-wrap">
+    <div class="container">
+        <div class="row justify-content-center">
+            <div class="col-lg-11 col-xl-10">
+                <div class="tl-auth-card">
+                    <div class="row g-0">
+                        <div class="col-lg-4 tl-auth-aside d-flex flex-column justify-content-between">
+                            <div>
+                                <span class="badge bg-primary bg-opacity-25 text-info mb-3 px-3 py-2">Tham gia TruckLink</span>
+                                <h1 class="h3 fw-bold text-white mb-3">Tạo tài khoản mới</h1>
+                                <p class="text-light opacity-75 small mb-3" id="register-role-hint">
+                                    @(isShipper
+                                        ? "Chủ hàng có thể đăng chuyến vận tải, lọc hồ sơ vận chuyển và theo dõi hành trình hàng hóa."
+                                        : "Tài xế cần hoàn tất xác minh hồ sơ cá nhân và phương tiện trước khi được phép nhận chuyến.")
+                                </p>
+                            </div>
+
+                            <div class="p-3 rounded-3 bg-white bg-opacity-10 small">
+                                <div class="fw-semibold text-white mb-1">Lưu ý bảo mật</div>
+                                <div class="text-light opacity-75">
+                                    Cổng đăng ký công khai chỉ mở cho Tài xế và Chủ hàng. Tài khoản Quản trị viên không được tạo từ trang này.
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="col-lg-8 tl-auth-form-pane">
+                            <h2 class="h4 fw-bold text-dark mb-1">Chọn vai trò và điền thông tin</h2>
+                            <p class="text-secondary small mb-4">Giao diện mức thiết kế (Giai đoạn 2) — lưu dữ liệu thật được kích hoạt từ Giai đoạn 4.</p>
+
+                            @if (TempData["AuthPhaseNotice"] is string notice)
+                            {
+                                <div class="alert alert-info" role="alert">
+                                    @notice
+                                </div>
+                            }
+
+                            <form asp-controller="Account" asp-action="Register" method="post" novalidate>
+                                <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+
+                                <input asp-for="SelectedRole" type="hidden" />
+
+                                <div class="mb-4">
+                                    <label class="form-label fw-medium d-block">Loại tài khoản đăng ký</label>
+                                    <div class="tl-role-switcher" role="group" aria-label="Chọn loại tài khoản">
+                                        <button type="button"
+                                                class="tl-role-tab @(!isShipper ? "is-active" : "")"
+                                                data-role-choice="Driver"
+                                                aria-pressed="@(!isShipper ? "true" : "false")">
+                                            <div class="fw-bold">Tài xế (Driver)</div>
+                                            <div class="small text-secondary">Nhận chuyến và quản lý phương tiện</div>
+                                        </button>
+
+                                        <button type="button"
+                                                class="tl-role-tab @(isShipper ? "is-active" : "")"
+                                                data-role-choice="Shipper"
+                                                aria-pressed="@(isShipper ? "true" : "false")">
+                                            <div class="fw-bold">Chủ hàng (Shipper)</div>
+                                            <div class="small text-secondary">Đăng chuyến và thuê xe vận chuyển</div>
+                                        </button>
+                                    </div>
+                                    <span asp-validation-for="SelectedRole" class="text-danger small"></span>
+                                </div>
+
+                                <div class="row g-3">
+                                    <div class="col-md-6">
+                                        <label asp-for="FullName" id="register-fullname-label" class="form-label fw-medium">
+                                            @(isShipper ? "Họ tên hoặc Tên doanh nghiệp" : "Họ và tên tài xế")
+                                        </label>
+                                        <input asp-for="FullName" class="form-control tl-form-control"
+                                               placeholder="@(isShipper ? "VD: Công ty Vận tải Hoàng Minh" : "VD: Trần Văn Bình")" />
+                                        <span asp-validation-for="FullName" class="text-danger small"></span>
+                                    </div>
+
+                                    <div class="col-md-6">
+                                        <label asp-for="PhoneNumber" class="form-label fw-medium"></label>
+                                        <input asp-for="PhoneNumber" class="form-control tl-form-control" placeholder="VD: 0912345678" />
+                                        <span asp-validation-for="PhoneNumber" class="text-danger small"></span>
+                                    </div>
+
+                                    <div class="col-12">
+                                        <label asp-for="Email" class="form-label fw-medium"></label>
+                                        <input asp-for="Email" class="form-control tl-form-control" autocomplete="email" placeholder="name@example.com" />
+                                        <span asp-validation-for="Email" class="text-danger small"></span>
+                                    </div>
+
+                                    <div class="col-12 @(isShipper ? "" : "d-none")" id="register-address-group">
+                                        <label asp-for="Address" class="form-label fw-medium">Địa chỉ giao dịch / kho hàng</label>
+                                        <input asp-for="Address" class="form-control tl-form-control" placeholder="Số nhà, đường, quận/huyện, tỉnh/thành phố" />
+                                        <span asp-validation-for="Address" class="text-danger small"></span>
+                                    </div>
+
+                                    <div class="col-md-6">
+                                        <label asp-for="Password" class="form-label fw-medium"></label>
+                                        <div class="input-group">
+                                            <input asp-for="Password" class="form-control tl-form-control" autocomplete="new-password" placeholder="Tối thiểu 8 ký tự" />
+                                            <button type="button" class="btn btn-outline-secondary" data-toggle-password="Password" aria-pressed="false">
+                                                Hiện
+                                            </button>
+                                        </div>
+                                        <span asp-validation-for="Password" class="text-danger small"></span>
+                                    </div>
+
+                                    <div class="col-md-6">
+                                        <label asp-for="ConfirmPassword" class="form-label fw-medium"></label>
+                                        <div class="input-group">
+                                            <input asp-for="ConfirmPassword" class="form-control tl-form-control" autocomplete="new-password" placeholder="Nhập lại mật khẩu" />
+                                            <button type="button" class="btn btn-outline-secondary" data-toggle-password="ConfirmPassword" aria-pressed="false">
+                                                Hiện
+                                            </button>
+                                        </div>
+                                        <span asp-validation-for="ConfirmPassword" class="text-danger small"></span>
+                                    </div>
+
+                                    <div class="col-12 pt-2 d-grid">
+                                        <button type="submit" class="btn btn-tl-primary">Đăng ký tài khoản</button>
+                                    </div>
+                                </div>
+
+                                <p class="text-center text-secondary small mt-3 mb-0">
+                                    Đã có tài khoản?
+                                    <a class="fw-semibold text-decoration-none" asp-controller="Account" asp-action="Login">Đăng nhập</a>
+                                </p>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

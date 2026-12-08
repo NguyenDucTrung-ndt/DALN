@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" width="40" height="40" role="img" aria-label="Biểu tượng TruckLink">
+  <rect x="2" y="2" width="36" height="36" rx="9" fill="#0B1F3A"/>
+  <rect x="7" y="13" width="16" height="11" rx="2" fill="#FFFFFF"/>
+  <path d="M23 16h6.2a2 2 0 0 1 1.7.96L33 20.4V24h-10v-8z" fill="#1D5FD6"/>
+  <rect x="25.5" y="18" width="4.5" height="3" rx="0.6" fill="#EFF5FF"/>
+  <circle cx="13" cy="26.5" r="3" fill="#FFFFFF" stroke="#0B1F3A" stroke-width="1.5"/>
+  <circle cx="28" cy="26.5" r="3" fill="#FFFFFF" stroke="#0B1F3A" stroke-width="1.5"/>
+  <path d="M7 10h26" stroke="#60A5FA" stroke-width="2" stroke-linecap="round"/>
+</svg>

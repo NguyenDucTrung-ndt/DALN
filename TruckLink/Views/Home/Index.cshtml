@@ -1,0 +1,230 @@
+﻿@{
+    ViewData["Title"] = "Trang chủ";
+}
+
+<!-- Banner giới thiệu -->
+<section class="tl-hero">
+    <div class="container">
+        <div class="row align-items-center g-4 g-lg-5">
+            <div class="col-lg-6">
+                <h1 class="tl-hero-title mb-3">
+                    Kết nối chủ hàng và tài xế xe tải đúng xe, đúng tải trọng
+                </h1>
+                <p class="tl-hero-lead mb-4">
+                    TruckLink giúp chủ hàng đăng chuyến vận tải minh bạch và giúp tài xế đã xác minh tìm đúng đơn hàng
+                    phù hợp với loại xe, tải trọng, kiểu thùng và kích thước container theo thời gian thực.
+                </p>
+                <div class="d-flex flex-wrap gap-3">
+                    <a class="btn btn-tl-primary" asp-controller="Account" asp-action="Register" asp-route-role="Shipper">
+                        Đăng ký Chủ hàng
+                    </a>
+                    <a class="btn btn-tl-outline-light" asp-controller="Account" asp-action="Register" asp-route-role="Driver">
+                        Đăng ký Tài xế
+                    </a>
+                </div>
+            </div>
+
+            <div class="col-lg-6">
+                <div class="tl-spec-panel">
+                    <img src="~/images/hero-dispatch.svg"
+                         alt="Sơ đồ kết nối điểm lấy hàng, đối chiếu thông số xe và nhận chuyến FCFS"
+                         class="img-fluid rounded-3 mb-3 w-100" />
+                    <div class="tl-spec-row">
+                        <span class="tl-spec-label">Phân tách thông số phương tiện</span>
+                        <span class="tl-spec-value">Loại xe • Tải trọng • Kiểu thùng • Container 20ft/40ft</span>
+                    </div>
+                    <div class="tl-spec-row">
+                        <span class="tl-spec-label">Cơ chế nhận chuyến</span>
+                        <span class="tl-spec-value">First-Come, First-Served (1 tài xế chính / chuyến)</span>
+                    </div>
+                    <div class="tl-spec-row">
+                        <span class="tl-spec-label">Kiểm soát vận hành</span>
+                        <span class="tl-spec-value">Xác minh hồ sơ &amp; xe trước khi nhận đơn</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- Khu vực giới thiệu dịch vụ -->
+<section class="tl-section">
+    <div class="container">
+        <div class="mb-4">
+            <h2 class="tl-section-heading mb-2">Hệ thống phương tiện và dịch vụ vận tải hỗ trợ</h2>
+            <p class="tl-section-sub mb-0">
+                Mỗi phương tiện được quản lý độc lập theo tải trọng, kiểu thùng và quy cách container để đối chiếu chính xác với nhu cầu từng chuyến hàng.
+            </p>
+        </div>
+
+        <div class="row g-4">
+            <div class="col-md-6 col-lg-3">
+                <div class="tl-service-card">
+                    <span class="tl-service-tag">1 – 5 tấn</span>
+                    <h3 class="h5 fw-bold text-dark mb-2">Xe tải nhẹ nội &amp; liên tỉnh</h3>
+                    <p class="text-secondary small mb-0">
+                        Phù hợp hàng tiêu dùng, thương mại điện tử, vật tư đóng kiện giao nhận linh hoạt tại các tuyến đô thị và khu công nghiệp.
+                    </p>
+                </div>
+            </div>
+
+            <div class="col-md-6 col-lg-3">
+                <div class="tl-service-card">
+                    <span class="tl-service-tag">8 – 15+ tấn</span>
+                    <h3 class="h5 fw-bold text-dark mb-2">Xe tải nặng đường dài</h3>
+                    <p class="text-secondary small mb-0">
+                        Đáp ứng lô hàng sản xuất công nghiệp, nông sản số lượng lớn và vận chuyển tuyến Bắc – Trung – Nam.
+                    </p>
+                </div>
+            </div>
+
+            <div class="col-md-6 col-lg-3">
+                <div class="tl-service-card">
+                    <span class="tl-service-tag">Kiểu thùng chuyên biệt</span>
+                    <h3 class="h5 fw-bold text-dark mb-2">Mui bạt, thùng kín, đông lạnh, cánh dơi</h3>
+                    <p class="text-secondary small mb-0">
+                        Tách biệt hoàn toàn kiểu thùng khỏi tải trọng, bảo đảm hàng cần bảo quản lạnh hoặc bốc xếp bằng xe nâng không bị ghép sai xe.
+                    </p>
+                </div>
+            </div>
+
+            <div class="col-md-6 col-lg-3">
+                <div class="tl-service-card">
+                    <span class="tl-service-tag">20 feet &amp; 40 feet</span>
+                    <h3 class="h5 fw-bold text-dark mb-2">Xe đầu kéo &amp; Container</h3>
+                    <p class="text-secondary small mb-0">
+                        Hỗ trợ khai báo quy cách container 20 feet, 40 feet và xe sàn phục vụ hàng xuất nhập khẩu, máy móc quá khổ.
+                    </p>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- Lợi ích dành cho Chủ hàng & Tài xế -->
+<section class="tl-section tl-section-alt">
+    <div class="container">
+        <div class="mb-4">
+            <h2 class="tl-section-heading mb-2">Thiết kế tối ưu cho từng vai trò tham gia</h2>
+            <p class="tl-section-sub mb-0">
+                Mỗi nhóm người dùng có không gian làm việc riêng biệt, phân quyền chặt chẽ và hiển thị đúng thông tin ở từng bước giao nhận.
+            </p>
+        </div>
+
+        <div class="row g-4 align-items-stretch">
+            <!-- Chủ hàng -->
+            <div class="col-lg-6">
+                <div class="tl-role-shipper d-flex flex-column justify-content-between">
+                    <div>
+                        <span class="tl-service-tag">Dành cho Chủ hàng (Shipper)</span>
+                        <h3 class="h4 fw-bold text-dark mb-3">Đăng chuyến rõ ràng, kiểm soát hành trình</h3>
+                        <ul class="tl-check-list text-secondary">
+                            <li>Đăng chuyến đầy đủ thông tin hàng hóa, điểm lấy/giao, thời gian, giá cước đề xuất và yêu cầu phương tiện chi tiết.</li>
+                            <li>Chỉ kết nối với tài xế và phương tiện đã được quản trị viên xác minh giấy tờ pháp lý.</li>
+                            <li>Xem thông tin liên hệ, ảnh đại diện, biển số xe của tài xế ngay sau khi chuyến được nhận thành công.</li>
+                            <li>Theo dõi tiến độ qua 9 trạng thái, xem ảnh xác nhận giao hàng và nghiệm thu hoàn thành minh bạch.</li>
+                        </ul>
+                    </div>
+                    <div>
+                        <a class="btn btn-tl-navy" asp-controller="Account" asp-action="Register" asp-route-role="Shipper">
+                            Tạo tài khoản Chủ hàng
+                        </a>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tài xế -->
+            <div class="col-lg-6">
+                <div class="tl-role-driver d-flex flex-column justify-content-between">
+                    <div>
+                        <span class="badge bg-primary bg-opacity-25 text-info mb-3 px-3 py-2">Dành cho Tài xế (Driver)</span>
+                        <h3 class="h4 fw-bold text-white mb-3">Tìm đơn chuẩn xe, thao tác nhanh trên điện thoại</h3>
+                        <ul class="tl-check-list text-light">
+                            <li>Quản lý nhiều phương tiện trên một tài khoản với đầy đủ tải trọng, kích thước thùng và giấy đăng kiểm.</li>
+                            <li>Lọc chuyến theo tỉnh đi – đến, giá cước, ngày lấy hàng và gợi ý tự động các chuyến phù hợp với xe đang có.</li>
+                            <li>Nhận chuyến công bằng theo cơ chế First-Come, First-Served, không chồng chéo người nhận.</li>
+                            <li>Cập nhật trạng thái nhận hàng, vận chuyển và tải ảnh bàn giao thuận tiện ngay trên màn hình điện thoại.</li>
+                        </ul>
+                    </div>
+                    <div>
+                        <a class="btn btn-tl-primary" asp-controller="Account" asp-action="Register" asp-route-role="Driver">
+                            Tạo tài khoản Tài xế
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- Các bước hoạt động của hệ thống -->
+<section class="tl-section">
+    <div class="container">
+        <div class="mb-4">
+            <h2 class="tl-section-heading mb-2">Các bước hoạt động của hệ thống TruckLink</h2>
+            <p class="tl-section-sub mb-0">
+                Quy trình khép kín từ bước xác minh hồ sơ đến khi chủ hàng xác nhận hoàn thành chuyến vận chuyển.
+            </p>
+        </div>
+
+        <div class="row g-4">
+            <div class="col-sm-6 col-lg-3">
+                <div class="tl-step-box">
+                    <span class="tl-step-num">01</span>
+                    <h3 class="h6 fw-bold text-dark">Đăng ký &amp; Xác minh</h3>
+                    <p class="small text-secondary mb-0">
+                        Chủ hàng hoặc Tài xế tạo tài khoản; Tài xế khai báo phương tiện và nộp giấy tờ để Quản trị viên kiểm duyệt.
+                    </p>
+                </div>
+            </div>
+
+            <div class="col-sm-6 col-lg-3">
+                <div class="tl-step-box">
+                    <span class="tl-step-num">02</span>
+                    <h3 class="h6 fw-bold text-dark">Đăng nhu cầu chuyến</h3>
+                    <p class="small text-secondary mb-0">
+                        Chủ hàng đăng thông tin hàng hóa, lộ trình, giá cước đề xuất và cấu hình loại xe, tải trọng, kiểu thùng yêu cầu.
+                    </p>
+                </div>
+            </div>
+
+            <div class="col-sm-6 col-lg-3">
+                <div class="tl-step-box">
+                    <span class="tl-step-num">03</span>
+                    <h3 class="h6 fw-bold text-dark">Lọc &amp; Nhận chuyến FCFS</h3>
+                    <p class="small text-secondary mb-0">
+                        Tài xế đủ điều kiện tìm chuyến phù hợp xe và nhận chuyến; hệ thống khóa giao dịch để gán duy nhất một tài xế chính.
+                    </p>
+                </div>
+            </div>
+
+            <div class="col-sm-6 col-lg-3">
+                <div class="tl-step-box">
+                    <span class="tl-step-num">04</span>
+                    <h3 class="h6 fw-bold text-dark">Vận chuyển &amp; Nghiệm thu</h3>
+                    <p class="small text-secondary mb-0">
+                        Tài xế cập nhật từng chặng kèm ảnh giao hàng; Chủ hàng đối chiếu lịch sử trạng thái và xác nhận hoàn thành.
+                    </p>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- CTA cuối trang -->
+<section class="tl-section tl-section-alt">
+    <div class="container">
+        <div class="row align-items-center g-3">
+            <div class="col-lg-8">
+                <h2 class="h4 fw-bold text-dark mb-1">Sẵn sàng tham gia mạng lưới vận tải TruckLink?</h2>
+                <p class="text-secondary mb-0">
+                    Tìm hiểu thêm về quy trình vận hành hoặc liên hệ đội ngũ hỗ trợ để được tư vấn triển khai.
+                </p>
+            </div>
+            <div class="col-lg-4 d-flex flex-wrap justify-content-lg-end gap-2">
+                <a class="btn btn-tl-outline" asp-controller="Home" asp-action="About">Tìm hiểu thêm</a>
+                <a class="btn btn-tl-primary" asp-controller="Home" asp-action="Contact">Liên hệ hỗ trợ</a>
+            </div>
+        </div>
+    </div>
+</section>

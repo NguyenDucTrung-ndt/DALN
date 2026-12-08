@@ -1,0 +1,111 @@
+@model ContactFormViewModel
+@{
+    ViewData["Title"] = "Liên hệ";
+}
+
+<section class="tl-page-header">
+    <div class="container">
+        <h1 class="h2 fw-bold mb-2">Liên hệ hỗ trợ TruckLink</h1>
+        <p class="mb-0 text-light opacity-75">
+            Gửi câu hỏi về quy trình xác minh tài xế, đăng chuyến hàng hoặc hỗ trợ kỹ thuật nền tảng.
+        </p>
+    </div>
+</section>
+
+<section class="tl-section">
+    <div class="container">
+        <div class="row g-4">
+            <div class="col-lg-5">
+                <div class="tl-role-driver h-100">
+                    <h2 class="h4 fw-bold text-white mb-3">Kênh tiếp nhận thông tin</h2>
+                    <p class="text-light opacity-75 mb-4">
+                        Đội ngũ vận hành hỗ trợ tiếp nhận thắc mắc cho cả Chủ hàng cá nhân/doanh nghiệp và Tài xế đối tác.
+                    </p>
+
+                    <div class="d-grid gap-3 small">
+                        <div class="p-3 rounded-3 bg-white bg-opacity-10">
+                            <div class="fw-semibold text-info mb-1">Bộ phận hỗ trợ Tài xế &amp; Phương tiện</div>
+                            <div>Hướng dẫn nộp CCCD, GPLX, giấy đăng ký và đăng kiểm xe để kích hoạt quyền nhận chuyến.</div>
+                        </div>
+                        <div class="p-3 rounded-3 bg-white bg-opacity-10">
+                            <div class="fw-semibold text-info mb-1">Bộ phận hỗ trợ Chủ hàng</div>
+                            <div>Tư vấn lựa chọn tải trọng tối thiểu, kiểu thùng xe và quy chuẩn container 20ft / 40ft.</div>
+                        </div>
+                        <div class="p-3 rounded-3 bg-white bg-opacity-10">
+                            <div class="fw-semibold text-info mb-1">Thời gian phản hồi</div>
+                            <div>Thứ 2 – Thứ 7 (08:00 – 17:30) qua biểu mẫu trực tuyến.</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-lg-7">
+                <div class="tl-auth-card p-4 p-md-5">
+                    <h2 class="h4 fw-bold text-dark mb-1">Gửi yêu cầu liên hệ</h2>
+                    <p class="text-secondary small mb-4">Vui lòng điền chính xác thông tin để bộ phận hỗ trợ liên hệ lại.</p>
+
+                    @if (TempData["ContactSuccess"] is string successMessage)
+                    {
+                        <div class="alert alert-success" role="alert">
+                            @successMessage
+                        </div>
+                    }
+
+                    <form asp-controller="Home" asp-action="Contact" method="post" novalidate>
+                        <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <label asp-for="FullName" class="form-label fw-medium"></label>
+                                <input asp-for="FullName" class="form-control tl-form-control" placeholder="Nhập họ và tên" />
+                                <span asp-validation-for="FullName" class="text-danger small"></span>
+                            </div>
+
+                            <div class="col-md-6">
+                                <label asp-for="PhoneNumber" class="form-label fw-medium"></label>
+                                <input asp-for="PhoneNumber" class="form-control tl-form-control" placeholder="VD: 0912345678" />
+                                <span asp-validation-for="PhoneNumber" class="text-danger small"></span>
+                            </div>
+
+                            <div class="col-md-6">
+                                <label asp-for="Email" class="form-label fw-medium"></label>
+                                <input asp-for="Email" class="form-control tl-form-control" placeholder="email@congty.vn" />
+                                <span asp-validation-for="Email" class="text-danger small"></span>
+                            </div>
+
+                            <div class="col-md-6">
+                                <label asp-for="RoleInterest" class="form-label fw-medium"></label>
+                                <select asp-for="RoleInterest" class="form-select tl-form-control">
+                                    <option value="Chủ hàng">Chủ hàng</option>
+                                    <option value="Tài xế">Tài xế</option>
+                                    <option value="Khác">Khác</option>
+                                </select>
+                                <span asp-validation-for="RoleInterest" class="text-danger small"></span>
+                            </div>
+
+                            <div class="col-12">
+                                <label asp-for="Subject" class="form-label fw-medium"></label>
+                                <input asp-for="Subject" class="form-control tl-form-control" placeholder="Tóm tắt nội dung cần hỗ trợ" />
+                                <span asp-validation-for="Subject" class="text-danger small"></span>
+                            </div>
+
+                            <div class="col-12">
+                                <label asp-for="Message" class="form-label fw-medium"></label>
+                                <textarea asp-for="Message" rows="4" class="form-control" placeholder="Mô tả chi tiết nhu cầu hoặc vấn đề bạn đang gặp..."></textarea>
+                                <span asp-validation-for="Message" class="text-danger small"></span>
+                            </div>
+
+                            <div class="col-12 pt-2">
+                                <button type="submit" class="btn btn-tl-primary">Gửi yêu cầu</button>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

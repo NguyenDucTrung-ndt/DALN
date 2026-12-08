@@ -1,0 +1,39 @@
+<footer class="tl-footer mt-auto">
+    <div class="container">
+        <div class="row g-4 pb-4 border-bottom border-secondary border-opacity-25">
+            <div class="col-lg-5">
+                <div class="d-flex align-items-center gap-2 mb-3">
+                    <img src="~/images/trucklink-logo.svg" alt="Logo TruckLink" width="34" height="34" />
+                    <span class="fs-5 fw-bold text-white">TruckLink</span>
+                </div>
+                <p class="mb-2 small">
+                    Nền tảng kết nối trực tiếp chủ hàng và tài xế xe tải, xe đầu kéo, xe container.
+                    Kiểm duyệt minh bạch, khớp thông số phương tiện chính xác và theo dõi xuyên suốt hành trình.
+                </p>
+            </div>
+
+            <div class="col-6 col-lg-3">
+                <h2 class="h6 text-white fw-semibold mb-3">Điều hướng</h2>
+                <ul class="list-unstyled d-grid gap-2 small mb-0">
+                    <li><a asp-area="" asp-controller="Home" asp-action="Index">Trang chủ</a></li>
+                    <li><a asp-area="" asp-controller="Home" asp-action="About">Giới thiệu nền tảng</a></li>
+                    <li><a asp-area="" asp-controller="Home" asp-action="Contact">Liên hệ hỗ trợ</a></li>
+                </ul>
+            </div>
+
+            <div class="col-6 col-lg-4">
+                <h2 class="h6 text-white fw-semibold mb-3">Tham gia TruckLink</h2>
+                <ul class="list-unstyled d-grid gap-2 small mb-0">
+                    <li><a asp-area="" asp-controller="Account" asp-action="Register" asp-route-role="Shipper">Đăng ký tài khoản Chủ hàng</a></li>
+                    <li><a asp-area="" asp-controller="Account" asp-action="Register" asp-route-role="Driver">Đăng ký tài khoản Tài xế</a></li>
+                    <li><a asp-area="" asp-controller="Account" asp-action="Login">Đăng nhập hệ thống</a></li>
+                </ul>
+            </div>
+        </div>
+
+        <div class="pt-3 d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2 small">
+            <span>&copy; 2026 TruckLink. Hệ thống kết nối vận tải hàng hóa.</span>
+            <span>Xây dựng trên ASP.NET Core MVC (.NET 8.0 LTS) &amp; Bootstrap 5</span>
+        </div>
+    </div>
+</footer>

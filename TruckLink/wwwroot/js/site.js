@@ -1,0 +1,63 @@
+﻿document.addEventListener("DOMContentLoaded", function () {
+    // 1. Bật/tắt hiển thị mật khẩu
+    document.querySelectorAll("[data-toggle-password]").forEach(function (button) {
+        button.addEventListener("click", function () {
+            var targetId = button.getAttribute("data-toggle-password");
+            var input = document.getElementById(targetId);
+            if (!input) return;
+
+            var isHidden = input.type === "password";
+            input.type = isHidden ? "text" : "password";
+            button.textContent = isHidden ? "Ẩn" : "Hiện";
+            button.setAttribute("aria-pressed", String(isHidden));
+        });
+    });
+
+    // 2. Chuyển đổi vai trò Tài xế / Chủ hàng trên màn hình Đăng ký
+    var roleInput = document.getElementById("SelectedRole");
+    var roleButtons = document.querySelectorAll("[data-role-choice]");
+    var addressGroup = document.getElementById("register-address-group");
+    var addressInput = document.getElementById("Address");
+    var fullNameLabel = document.getElementById("register-fullname-label");
+    var fullNameInput = document.getElementById("FullName");
+    var roleHint = document.getElementById("register-role-hint");
+
+    function applyRegisterRole(role) {
+        if (!roleInput) return;
+        var normalized = role === "Shipper" ? "Shipper" : "Driver";
+        roleInput.value = normalized;
+
+        roleButtons.forEach(function (btn) {
+            var isMatch = btn.getAttribute("data-role-choice") === normalized;
+            btn.classList.toggle("is-active", isMatch);
+            btn.setAttribute("aria-pressed", String(isMatch));
+        });
+
+        if (normalized === "Shipper") {
+            if (addressGroup) addressGroup.classList.remove("d-none");
+            if (addressInput) addressInput.setAttribute("required", "required");
+            if (fullNameLabel) fullNameLabel.textContent = "Họ tên hoặc Tên doanh nghiệp";
+            if (fullNameInput) fullNameInput.placeholder = "VD: Công ty Vận tải Hoàng Minh hoặc Nguyễn Văn A";
+            if (roleHint) {
+                roleHint.textContent = "Chủ hàng có thể đăng chuyến vận tải, lọc hồ sơ vận chuyển và theo dõi hành trình hàng hóa.";
+            }
+        } else {
+            if (addressGroup) addressGroup.classList.add("d-none");
+            if (addressInput) addressInput.removeAttribute("required");
+            if (fullNameLabel) fullNameLabel.textContent = "Họ và tên tài xế";
+            if (fullNameInput) fullNameInput.placeholder = "VD: Trần Văn Bình";
+            if (roleHint) {
+                roleHint.textContent = "Tài xế cần hoàn tất xác minh hồ sơ cá nhân và phương tiện trước khi được phép nhận chuyến.";
+            }
+        }
+    }
+
+    if (roleInput && roleButtons.length > 0) {
+        applyRegisterRole(roleInput.value);
+        roleButtons.forEach(function (btn) {
+            btn.addEventListener("click", function () {
+                applyRegisterRole(btn.getAttribute("data-role-choice"));
+            });
+        });
+    }
+});

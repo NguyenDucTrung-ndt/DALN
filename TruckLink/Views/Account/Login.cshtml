@@ -1,0 +1,84 @@
+@model LoginUiViewModel
+@{
+    ViewData["Title"] = "Đăng nhập";
+}
+
+<section class="tl-auth-wrap">
+    <div class="container">
+        <div class="row justify-content-center">
+            <div class="col-lg-10 col-xl-9">
+                <div class="tl-auth-card">
+                    <div class="row g-0">
+                        <div class="col-md-5 tl-auth-aside d-flex flex-column justify-content-between">
+                            <div>
+                                <span class="badge bg-primary bg-opacity-25 text-info mb-3 px-3 py-2">Cổng truy cập TruckLink</span>
+                                <h1 class="h3 fw-bold text-white mb-3">Đăng nhập tài khoản</h1>
+                                <p class="text-light opacity-75 small mb-4">
+                                    Hệ thống tự động điều hướng đến Dashboard dành riêng cho Tài xế, Chủ hàng hoặc Quản trị viên sau khi xác thực.
+                                </p>
+                            </div>
+
+                            <div class="p-3 rounded-3 bg-white bg-opacity-10 small">
+                                <div class="fw-semibold text-white mb-1">Trạng thái Giai đoạn 2</div>
+                                <div class="text-light opacity-75">
+                                    Đây là giao diện nền tảng. Nghiệp vụ đăng nhập thật bằng ASP.NET Core Identity sẽ được triển khai ở Giai đoạn 4.
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="col-md-7 tl-auth-form-pane">
+                            <h2 class="h4 fw-bold text-dark mb-1">Thông tin đăng nhập</h2>
+                            <p class="text-secondary small mb-4">Sử dụng email và mật khẩu đã đăng ký với TruckLink.</p>
+
+                            @if (TempData["AuthPhaseNotice"] is string notice)
+                            {
+                                <div class="alert alert-info" role="alert">
+                                    @notice
+                                </div>
+                            }
+
+                            <form asp-controller="Account" asp-action="Login" method="post" novalidate>
+                                <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+
+                                <div class="mb-3">
+                                    <label asp-for="Email" class="form-label fw-medium"></label>
+                                    <input asp-for="Email" class="form-control tl-form-control" autocomplete="email" placeholder="name@example.com" />
+                                    <span asp-validation-for="Email" class="text-danger small"></span>
+                                </div>
+
+                                <div class="mb-3">
+                                    <label asp-for="Password" class="form-label fw-medium"></label>
+                                    <div class="input-group">
+                                        <input asp-for="Password" class="form-control tl-form-control" autocomplete="current-password" placeholder="Nhập mật khẩu" />
+                                        <button type="button" class="btn btn-outline-secondary" data-toggle-password="Password" aria-pressed="false">
+                                            Hiện
+                                        </button>
+                                    </div>
+                                    <span asp-validation-for="Password" class="text-danger small"></span>
+                                </div>
+
+                                <div class="mb-4 form-check">
+                                    <input asp-for="RememberMe" class="form-check-input" />
+                                    <label asp-for="RememberMe" class="form-check-label text-secondary small"></label>
+                                </div>
+
+                                <div class="d-grid mb-3">
+                                    <button type="submit" class="btn btn-tl-primary">Đăng nhập</button>
+                                </div>
+
+                                <p class="text-center text-secondary small mb-0">
+                                    Chưa có tài khoản?
+                                    <a class="fw-semibold text-decoration-none" asp-controller="Account" asp-action="Register">Đăng ký ngay</a>
+                                </p>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

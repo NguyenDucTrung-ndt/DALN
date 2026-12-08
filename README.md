@@ -29,7 +29,7 @@
 | Giai đoạn | Nội dung | Trạng thái |
 | :---: | :--- | :--- |
 | **1** | Phân tích nghiệp vụ, Use Case, Activity, ERD/CSDL, SRS & Cấu trúc chức năng | **Hoàn thành** |
-| **2** | Khởi tạo ASP.NET Core MVC, cấu trúc thư mục, Layout & giao diện nền tảng | Chưa triển khai |
+| **2** | Khởi tạo ASP.NET Core MVC, cấu trúc thư mục, Layout & giao diện nền tảng | **Hoàn thành** |
 | **3** | Thiết kế Entity, `ApplicationDbContext`, kết nối SQL Server, Migration & Seed danh mục | Chưa triển khai |
 | **4** | Đăng ký, Đăng nhập, Đăng xuất & Phân quyền Identity (3 Roles) | Chưa triển khai |
 | **5** | Phân hệ Driver: Dashboard, Hồ sơ, Giấy tờ & Quản lý đa phương tiện | Chưa triển khai |
@@ -65,12 +65,28 @@
    - Lập bản đồ phân rã `Areas / Controllers / Actions` kèm quyền truy cập Backend.
    - Xác định 10 rủi ro/vấn đề trọng yếu cần xử lý trước khi code (`global.json` pin .NET 8, bảo mật Connection String qua `user-secrets`, Multiple Cascade Paths, Concurrency FCFS, Backend Vehicle Matching, bảo mật lưu trữ `DriverDocuments` ngoài `wwwroot`, chuẩn hóa Tỉnh/Thành phố, tạo Admin an toàn, đồng bộ hủy Booking, bảo mật SignalR).
 
+### Giai đoạn 2 – Khởi tạo Project & Giao diện Nền tảng (Hoàn thành)
+
+1. **Cố định SDK & Khởi tạo Project:** Tạo `global.json` cố định `.NET SDK 8.0.425` (LTS), khởi tạo `TruckLink.sln` và project ASP.NET Core MVC `TruckLink/TruckLink.csproj` (`net8.0`), tích hợp sẵn Bootstrap v5.1.0.
+2. **Tổ chức Cấu trúc Thư mục & Routing:** Thiết lập `Areas/Driver`, `Areas/Shipper`, `Areas/Admin`, `Data/`, `Services/`, `ViewModels/`, `Views/`, `wwwroot/images/`; cấu hình route `areas` trước route mặc định trong `Program.cs`.
+3. **Controllers & ViewModels mức giao diện:**
+   - `HomeController`: Trang chủ (`Index`), Giới thiệu (`About`), Liên hệ (`Contact` GET/POST kèm kiểm tra `ContactFormViewModel`).
+   - `AccountController`: Đăng nhập (`Login`) và Đăng ký (`Register` hỗ trợ `?role=Driver` / `?role=Shipper`, ẩn/hiện trường địa chỉ cho Chủ hàng) ở mức giao diện, kiểm tra validation đầu vào (chưa tích hợp Identity thật theo đúng phạm vi Giai đoạn 2).
+4. **Giao diện Nền tảng Logistics (Bootstrap 5 + Responsive):**
+   - Thiết kế bộ nhận diện tông xanh Navy – Trắng – Xanh Dương (`trucklink-logo.svg`, `hero-dispatch.svg`, `site.css`, `site.js`, `_Layout.cshtml`, `_Header.cshtml`, `_Footer.cshtml`).
+   - Hoàn thiện Trang chủ (Logo, Navigation, Banner giới thiệu, Khu vực dịch vụ, Lợi ích Chủ hàng & Tài xế, Quy trình 4 bước, CTA, Footer), Giới thiệu, Liên hệ, Đăng nhập và Đăng ký.
+5. **Kiểm tra Build & Trình duyệt:** `dotnet build TruckLink.sln` đạt **0 lỗi, 0 cảnh báo**; kiểm tra trực quan trên trình duyệt tại Desktop (`1280x800`), Tablet (`768x1024`) và Mobile (`390x844`) không tràn ngang, tương tác form/menu hoạt động ổn định.
+
 ---
 
 ## 5. Cấu trúc Thư mục Hiện tại
 
 ```text
 DALN/
+├── .gitignore
+├── global.json                                 # Cố định .NET SDK 8.0.425 LTS
+├── TruckLink.sln                               # Solution chính
+├── README.md                                   # Tổng hợp thông tin dự án & tiến độ thực hiện
 ├── Documentation/
 │   ├── 01-Project-Overview.md                  # Tổng quan, phân tích 3 vai trò, kiến trúc & UI/UX
 │   ├── 02-SRS.md                               # Đặc tả yêu cầu chức năng, phi chức năng & 16 Business Rules
@@ -78,11 +94,28 @@ DALN/
 │   ├── 04-Activity-Diagrams.md                 # 8 sơ đồ Activity phân vai (Swimlane)
 │   ├── 05-Database-Design.md                   # ERD & đặc tả chi tiết 16 bảng SQL Server
 │   └── 06-Functional-Structure-And-Risks.md    # Cấu trúc Area/Controller & 10 vấn đề cần chốt
-└── README.md                                   # Tổng hợp thông tin dự án & tiến độ thực hiện
+└── TruckLink/
+    ├── Areas/
+    │   ├── Driver/                             # Phân hệ Tài xế (sẵn sàng cho Giai đoạn 5+)
+    │   ├── Shipper/                            # Phân hệ Chủ hàng (sẵn sàng cho Giai đoạn 6+)
+    │   └── Admin/                              # Phân hệ Quản trị (sẵn sàng cho Giai đoạn 10+)
+    ├── Controllers/                            # HomeController, AccountController
+    ├── Data/                                   # Thư mục DbContext & Migrations (Giai đoạn 3)
+    ├── Models/                                 # ErrorViewModel (Entity bổ sung ở Giai đoạn 3)
+    ├── Services/                               # Thư mục tầng nghiệp vụ (Giai đoạn 4+)
+    ├── ViewModels/                             # ContactFormViewModel, LoginUiViewModel, RegisterUiViewModel
+    ├── Views/                                  # _Layout, _Header, _Footer, Home/*, Account/*
+    ├── wwwroot/                                # css/site.css, js/site.js, images/*.svg, lib/bootstrap
+    └── Program.cs
 ```
 
 ---
 
-## 6. Cách Xem Tài liệu
+## 6. Cách Chạy & Xem Tài liệu
 
-- Mở thư mục dự án bằng **VS Code**, mở bất kỳ file `.md` nào trong `Documentation/` và nhấn `Ctrl + Shift + V` để xem bản Preview (cài extension **Markdown Preview Mermaid Support** hoặc dùng trình xem hỗ trợ Mermaid để hiển thị đầy đủ các sơ đồ).
+- **Chạy website cục bộ (Giai đoạn 2):**
+  ```powershell
+  dotnet run --project TruckLink/TruckLink.csproj --urls http://localhost:5080
+  ```
+  Sau đó mở Chrome truy cập `http://localhost:5080` (hoặc dùng `F12` kiểm tra Responsive các kích thước Desktop, Tablet, Mobile).
+- **Xem tài liệu thiết kế:** Mở thư mục dự án bằng **VS Code**, mở bất kỳ file `.md` nào trong `Documentation/` và nhấn `Ctrl + Shift + V` (cài extension **Markdown Preview Mermaid Support** để xem đầy đủ sơ đồ Mermaid).
