@@ -1,11 +1,145 @@
+@model DriverDashboardViewModel
 @{
     ViewData["Title"] = "Dashboard Tài xế";
+    var (statusBadge, statusText) = Model.VerificationStatus switch
+    {
+        AccountVerificationStatus.Verified => ("bg-success", "Đã xác minh"),
+        AccountVerificationStatus.Rejected => ("bg-danger", "Bị từ chối"),
+        AccountVerificationStatus.Suspended => ("bg-dark", "Đang bị khóa"),
+        _ => ("bg-warning text-dark", "Chờ xác minh")
+    };
 }
 
-<div class="tl-card p-4">
-    <span class="tl-service-tag">Phân hệ Tài xế (Driver)</span>
-    <h1 class="h4 fw-bold text-dark mb-2">Xin chào, @User.Identity?.Name</h1>
-    <p class="text-secondary mb-0">
-        Bạn đã đăng nhập thành công với quyền <strong>Driver</strong>. Chức năng hồ sơ, quản lý đa phương tiện và tìm chuyến sẽ tiếp tục được kích hoạt ở các giai đoạn tiếp theo.
-    </p>
+<!-- Lời chào & Trạng thái xác minh -->
+<div class="tl-card p-4 mb-4">
+    <div class="d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3">
+        <div class="d-flex align-items-center gap-3">
+            @if (!string.IsNullOrWhiteSpace(Model.AvatarUrl))
+            {
+                <img src="@Model.AvatarUrl" alt="Ảnh đại diện" class="rounded-circle object-fit-cover border" width="56" height="56" />
+            }
+            else
+            {
+                <div class="rounded-circle bg-primary text-white d-flex align-items-center justify-content-center fw-bold fs-5" style="width:56px;height:56px;">
+                    @Model.FullName.FirstOrDefault()
+                </div>
+            }
+            <div>
+                <h1 class="h4 fw-bold text-dark mb-1">Xin chào, @Model.FullName</h1>
+                <div class="d-flex flex-wrap align-items-center gap-2 small">
+                    <span class="badge @statusBadge">@statusText</span>
+                    <span class="text-secondary">Đánh giá: <strong>@Model.AverageRating.ToString("0.0")</strong> / 5.0</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="d-flex flex-wrap gap-2">
+            <a class="btn btn-tl-outline btn-sm" asp-area="Driver" asp-controller="Profile" asp-action="Index">Cập nhật hồ sơ</a>
+            <a class="btn btn-tl-primary btn-sm" asp-area="Driver" asp-controller="Vehicles" asp-action="Create">+ Thêm phương tiện</a>
+        </div>
+    </div>
+
+    @if (Model.VerificationStatus != AccountVerificationStatus.Verified)
+    {
+        <div class="alert @(Model.VerificationStatus == AccountVerificationStatus.Rejected ? "alert-danger" : "alert-warning") mt-3 mb-0 small">
+            @if (Model.VerificationStatus == AccountVerificationStatus.Pending)
+            {
+                <span>Tài khoản tài xế của bạn đang chờ Quản trị viên xác minh. Vui lòng cập nhật đầy đủ CCCD, GPLX và đăng ký xe để đủ điều kiện nhận chuyến.</span>
+            }
+            else if (Model.VerificationStatus == AccountVerificationStatus.Rejected)
+            {
+                <span>Hồ sơ xác minh bị từ chối: <strong>@(Model.RejectionReason ?? "Chưa đạt yêu cầu")</strong>. Vui lòng bổ sung giấy tờ tại mục Hồ sơ.</span>
+            }
+            else
+            {
+                <span>Tài khoản đang bị tạm khóa: <strong>@(Model.RejectionReason ?? "Liên hệ Quản trị viên")</strong>.</span>
+            }
+        </div>
+    }
+</div>
+
+<!-- Chỉ số KPI -->
+<div class="row g-3 mb-4">
+    <div class="col-6 col-lg-3">
+        <div class="tl-kpi-card">
+            <div class="tl-kpi-label mb-1">Chuyến đang thực hiện</div>
+            <div class="tl-kpi-value">@Model.ActiveTripsCount</div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="tl-kpi-card">
+            <div class="tl-kpi-label mb-1">Chuyến đã hoàn thành</div>
+            <div class="tl-kpi-value">@Model.CompletedTripsCount</div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="tl-kpi-card">
+            <div class="tl-kpi-label mb-1">Xe đã xác minh</div>
+            <div class="tl-kpi-value">@Model.VerifiedVehiclesCount / @Model.TotalVehiclesCount</div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="tl-kpi-card">
+            <div class="tl-kpi-label mb-1">Chuyến mới trên sàn</div>
+            <div class="tl-kpi-value">@Model.RecentOpenShipments.Count</div>
+        </div>
+    </div>
+</div>
+
+<!-- Chuyến hàng mới & Thông báo -->
+<div class="row g-4">
+    <div class="col-lg-7">
+        <div class="tl-card p-4 h-100">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h2 class="h5 fw-bold text-dark mb-0">Chuyến hàng mới đang tìm xe</h2>
+            </div>
+
+            @if (Model.RecentOpenShipments.Count == 0)
+            {
+                <p class="text-secondary small mb-0">Hiện chưa có chuyến hàng mới nào đang mở trên hệ thống.</p>
+            }
+            else
+            {
+                <div class="list-group list-group-flush">
+                    @foreach (var s in Model.RecentOpenShipments)
+                    {
+                        <div class="list-group-item px-0">
+                            <div class="d-flex justify-content-between align-items-start gap-2">
+                                <div>
+                                    <div class="fw-semibold text-dark">@s.PickupProvince → @s.DeliveryProvince</div>
+                                    <div class="small text-secondary">
+                                        @s.CargoName • @s.WeightTons.ToString("0.##") tấn • Yêu cầu: @s.Requirement?.RequiredVehicleType.Name
+                                        @(s.Requirement?.RequiredBodyType != null ? $"({s.Requirement.RequiredBodyType.Name})" : "")
+                                    </div>
+                                </div>
+                                <span class="fw-bold text-primary text-nowrap">@s.OfferedPrice.ToString("N0") đ</span>
+                            </div>
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+    </div>
+
+    <div class="col-lg-5">
+        <div class="tl-card p-4 h-100">
+            <h2 class="h5 fw-bold text-dark mb-3">Thông báo gần đây</h2>
+            @if (Model.RecentNotifications.Count == 0)
+            {
+                <p class="text-secondary small mb-0">Bạn chưa có thông báo nào.</p>
+            }
+            else
+            {
+                <div class="list-group list-group-flush">
+                    @foreach (var n in Model.RecentNotifications)
+                    {
+                        <div class="list-group-item px-0">
+                            <div class="fw-semibold small text-dark">@n.Title</div>
+                            <div class="small text-secondary">@n.Message</div>
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+    </div>
 </div>

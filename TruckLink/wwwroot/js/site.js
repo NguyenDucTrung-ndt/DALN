@@ -61,3 +61,27 @@
         });
     }
 });
+
+document.addEventListener("DOMContentLoaded", function () {
+    // Hiện/ẩn chọn Container 20ft/40ft theo loại phương tiện hỗ trợ
+    var vehicleTypeSelect = document.getElementById("vehicle-type-select");
+    var containerGroup = document.getElementById("container-size-group");
+    if (vehicleTypeSelect && containerGroup) {
+        var supportedIds = (vehicleTypeSelect.getAttribute("data-container-types") || "")
+            .split(",")
+            .filter(Boolean);
+
+        function syncContainerVisibility() {
+            var val = vehicleTypeSelect.value;
+            var supports = supportedIds.indexOf(val) !== -1;
+            containerGroup.classList.toggle("d-none", !supports);
+            if (!supports) {
+                var sel = containerGroup.querySelector("select");
+                if (sel) sel.value = "";
+            }
+        }
+
+        syncContainerVisibility();
+        vehicleTypeSelect.addEventListener("change", syncContainerVisibility);
+    }
+});

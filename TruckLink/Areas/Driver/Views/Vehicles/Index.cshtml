@@ -1,0 +1,77 @@
+@model IReadOnlyList<Vehicle>
+@{
+    ViewData["Title"] = "Quản lý Phương tiện";
+}
+
+<div class="d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-2 mb-4">
+    <div>
+        <h1 class="h4 fw-bold text-dark mb-1">Danh sách phương tiện của bạn</h1>
+        <p class="text-secondary small mb-0">Bạn có thể đăng ký nhiều phương tiện; chỉ xe ở trạng thái Đã xác minh mới đủ điều kiện nhận chuyến.</p>
+    </div>
+    <a class="btn btn-tl-primary" asp-action="Create">+ Thêm phương tiện</a>
+</div>
+
+@if (Model.Count == 0)
+{
+    <div class="tl-card p-5 text-center">
+        <h2 class="h5 fw-bold text-dark mb-2">Bạn chưa đăng ký phương tiện nào</h2>
+        <p class="text-secondary small mb-3">Hãy thêm ít nhất một phương tiện kèm giấy đăng ký và đăng kiểm để Admin kiểm duyệt.</p>
+        <a class="btn btn-tl-primary" asp-action="Create">Đăng ký phương tiện đầu tiên</a>
+    </div>
+}
+else
+{
+    <div class="row g-3">
+        @foreach (var v in Model)
+        {
+            var (badgeClass, badgeText) = v.VerificationStatus switch
+            {
+                VehicleVerificationStatus.Verified => ("bg-success", "Đã xác minh"),
+                VehicleVerificationStatus.Rejected => ("bg-danger", "Bị từ chối"),
+                VehicleVerificationStatus.Locked => ("bg-dark", "Bị khóa"),
+                _ => ("bg-warning text-dark", "Chờ xác minh")
+            };
+
+            <div class="col-md-6 col-xl-4">
+                <div class="tl-card p-4 h-100 d-flex flex-column justify-content-between">
+                    <div>
+                        <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+                            <span class="h5 fw-bold text-dark mb-0">@v.LicensePlate</span>
+                            <span class="badge @badgeClass">@badgeText</span>
+                        </div>
+                        <div class="small text-secondary mb-3">
+                            <div><strong>Loại xe:</strong> @v.VehicleType.Name</div>
+                            <div><strong>Kiểu thùng:</strong> @v.BodyType.Name</div>
+                            <div><strong>Tải trọng:</strong> @v.PayloadCapacityTons.ToString("0.##") tấn</div>
+                            @if (v.ContainerSizeFeet.HasValue)
+                            {
+                                <div><strong>Container:</strong> @v.ContainerSizeFeet feet</div>
+                            }
+                            @if (!string.IsNullOrWhiteSpace(v.RejectionReason))
+                            {
+                                <div class="text-danger mt-1"><strong>Lý do:</strong> @v.RejectionReason</div>
+                            }
+                        </div>
+                    </div>
+
+                    <div class="d-flex flex-wrap gap-2 pt-2 border-top">
+                        <a class="btn btn-sm btn-outline-primary" asp-action="Details" asp-route-id="@v.Id">Chi tiết</a>
+                        @if (v.VerificationStatus != VehicleVerificationStatus.Locked)
+                        {
+                            <a class="btn btn-sm btn-outline-secondary" asp-action="Edit" asp-route-id="@v.Id">Sửa</a>
+                        }
+                        <form asp-action="ToggleAvailability" asp-route-id="@v.Id" method="post" class="d-inline">
+                            <button type="submit" class="btn btn-sm @(v.IsAvailable ? "btn-outline-success" : "btn-outline-warning")">
+                                @(v.IsAvailable ? "Đang sẵn sàng" : "Tạm nghỉ")
+                            </button>
+                        </form>
+                        <form asp-action="Delete" asp-route-id="@v.Id" method="post" class="d-inline"
+                              onsubmit="return confirm('Xác nhận xóa phương tiện @v.LicensePlate?');">
+                            <button type="submit" class="btn btn-sm btn-outline-danger">Xóa</button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+}

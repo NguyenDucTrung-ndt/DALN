@@ -1,0 +1,121 @@
+@model VehicleFormViewModel
+@{
+    var containerTypeIds = string.Join(",", Model.ContainerSupportingTypeIds);
+}
+
+<div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+
+<div class="row g-3">
+    <div class="col-md-4">
+        <label asp-for="LicensePlate" class="form-label fw-medium"></label>
+        <input asp-for="LicensePlate" class="form-control tl-form-control text-uppercase" placeholder="VD: 51C12345" />
+        <span asp-validation-for="LicensePlate" class="text-danger small"></span>
+    </div>
+
+    <div class="col-md-4">
+        <label asp-for="VehicleTypeId" class="form-label fw-medium"></label>
+        <select asp-for="VehicleTypeId" asp-items="Model.VehicleTypes" class="form-select tl-form-control" id="vehicle-type-select" data-container-types="@containerTypeIds">
+            <option value="">-- Chọn loại phương tiện --</option>
+        </select>
+        <span asp-validation-for="VehicleTypeId" class="text-danger small"></span>
+    </div>
+
+    <div class="col-md-4">
+        <label asp-for="BodyTypeId" class="form-label fw-medium"></label>
+        <select asp-for="BodyTypeId" asp-items="Model.BodyTypes" class="form-select tl-form-control">
+            <option value="">-- Chọn kiểu thùng --</option>
+        </select>
+        <span asp-validation-for="BodyTypeId" class="text-danger small"></span>
+    </div>
+
+    <div class="col-md-4">
+        <label asp-for="LoadCapacityId" class="form-label fw-medium"></label>
+        <select asp-for="LoadCapacityId" asp-items="Model.LoadCapacities" class="form-select tl-form-control">
+            <option value="">-- Mức tham khảo (tùy chọn) --</option>
+        </select>
+    </div>
+
+    <div class="col-md-4">
+        <label asp-for="PayloadCapacityTons" class="form-label fw-medium"></label>
+        <input asp-for="PayloadCapacityTons" type="number" step="0.1" min="0.1" class="form-control tl-form-control" placeholder="VD: 5.0" />
+        <span asp-validation-for="PayloadCapacityTons" class="text-danger small"></span>
+    </div>
+
+    <div class="col-md-4" id="container-size-group">
+        <label asp-for="ContainerSizeFeet" class="form-label fw-medium"></label>
+        <select asp-for="ContainerSizeFeet" class="form-select tl-form-control">
+            <option value="">-- Không áp dụng --</option>
+            <option value="20">Container 20 feet</option>
+            <option value="40">Container 40 feet</option>
+            <option value="45">Container 45 feet</option>
+        </select>
+        <span asp-validation-for="ContainerSizeFeet" class="text-danger small"></span>
+    </div>
+
+    <div class="col-md-3">
+        <label asp-for="LengthMeters" class="form-label fw-medium"></label>
+        <input asp-for="LengthMeters" type="number" step="0.1" min="0.5" class="form-control tl-form-control" placeholder="Dài (m)" />
+        <span asp-validation-for="LengthMeters" class="text-danger small"></span>
+    </div>
+
+    <div class="col-md-3">
+        <label asp-for="WidthMeters" class="form-label fw-medium"></label>
+        <input asp-for="WidthMeters" type="number" step="0.1" min="0.5" class="form-control tl-form-control" placeholder="Rộng (m)" />
+        <span asp-validation-for="WidthMeters" class="text-danger small"></span>
+    </div>
+
+    <div class="col-md-3">
+        <label asp-for="HeightMeters" class="form-label fw-medium"></label>
+        <input asp-for="HeightMeters" type="number" step="0.1" min="0.5" class="form-control tl-form-control" placeholder="Cao (m)" />
+        <span asp-validation-for="HeightMeters" class="text-danger small"></span>
+    </div>
+
+    <div class="col-md-3">
+        <label asp-for="CargoVolumeM3" class="form-label fw-medium"></label>
+        <input asp-for="CargoVolumeM3" type="number" step="0.1" min="0.5" class="form-control tl-form-control" placeholder="Tự tính nếu để trống" />
+        <span asp-validation-for="CargoVolumeM3" class="text-danger small"></span>
+    </div>
+
+    <div class="col-md-4">
+        <label asp-for="Brand" class="form-label fw-medium"></label>
+        <input asp-for="Brand" class="form-control tl-form-control" placeholder="VD: Hino, Isuzu, Hyundai" />
+    </div>
+
+    <div class="col-md-4">
+        <label asp-for="ManufactureYear" class="form-label fw-medium"></label>
+        <input asp-for="ManufactureYear" type="number" min="1980" max="2100" class="form-control tl-form-control" />
+        <span asp-validation-for="ManufactureYear" class="text-danger small"></span>
+    </div>
+
+    <div class="col-md-4">
+        <label asp-for="InspectionExpiryDate" class="form-label fw-medium"></label>
+        <input asp-for="InspectionExpiryDate" type="date" class="form-control tl-form-control" />
+    </div>
+
+    <div class="col-md-4">
+        <label asp-for="VehicleImageFile" class="form-label fw-medium"></label>
+        <input asp-for="VehicleImageFile" type="file" accept=".jpg,.jpeg,.png,.webp" class="form-control" />
+        @if (!string.IsNullOrWhiteSpace(Model.ExistingVehicleImageUrl))
+        {
+            <div class="small mt-1"><a href="@Model.ExistingVehicleImageUrl" target="_blank">Xem ảnh hiện tại</a></div>
+        }
+    </div>
+
+    <div class="col-md-4">
+        <label asp-for="RegistrationCertFile" class="form-label fw-medium"></label>
+        <input asp-for="RegistrationCertFile" type="file" accept=".jpg,.jpeg,.png,.webp,.pdf" class="form-control" />
+        @if (Model.HasExistingRegistrationCert && Model.Id.HasValue)
+        {
+            <div class="small mt-1"><a asp-area="" asp-controller="Files" asp-action="VehicleCert" asp-route-vehicleId="@Model.Id" asp-route-certType="registration" target="_blank">Xem giấy đăng ký đã nộp</a></div>
+        }
+    </div>
+
+    <div class="col-md-4">
+        <label asp-for="InspectionCertFile" class="form-label fw-medium"></label>
+        <input asp-for="InspectionCertFile" type="file" accept=".jpg,.jpeg,.png,.webp,.pdf" class="form-control" />
+        @if (Model.HasExistingInspectionCert && Model.Id.HasValue)
+        {
+            <div class="small mt-1"><a asp-area="" asp-controller="Files" asp-action="VehicleCert" asp-route-vehicleId="@Model.Id" asp-route-certType="inspection" target="_blank">Xem giấy đăng kiểm đã nộp</a></div>
+        }
+    </div>
+</div>

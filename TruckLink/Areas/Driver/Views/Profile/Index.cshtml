@@ -1,0 +1,155 @@
+@model DriverProfileViewModel
+@{
+    ViewData["Title"] = "Hồ sơ & Giấy tờ Tài xế";
+    var (badgeClass, badgeText) = Model.VerificationStatus switch
+    {
+        AccountVerificationStatus.Verified => ("bg-success", "Đã xác minh"),
+        AccountVerificationStatus.Rejected => ("bg-danger", "Bị từ chối"),
+        AccountVerificationStatus.Suspended => ("bg-dark", "Bị khóa"),
+        _ => ("bg-warning text-dark", "Chờ xác minh")
+    };
+}
+
+<div class="row g-4">
+    <div class="col-lg-7">
+        <div class="tl-card p-4">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h1 class="h5 fw-bold text-dark mb-0">Thông tin cá nhân &amp; Giấy phép lái xe</h1>
+                <span class="badge @badgeClass">@badgeText</span>
+            </div>
+
+            @if (!string.IsNullOrWhiteSpace(Model.RejectionReason))
+            {
+                <div class="alert alert-danger small">
+                    <strong>Lý do từ Admin:</strong> @Model.RejectionReason
+                </div>
+            }
+
+            <form asp-area="Driver" asp-controller="Profile" asp-action="Edit" method="post" enctype="multipart/form-data">
+                <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+
+                <div class="row g-3">
+                    <div class="col-12 d-flex align-items-center gap-3">
+                        @if (!string.IsNullOrWhiteSpace(Model.CurrentAvatarUrl))
+                        {
+                            <img src="@Model.CurrentAvatarUrl" alt="Ảnh đại diện" class="rounded-circle object-fit-cover border" width="64" height="64" />
+                        }
+                        <div class="flex-grow-1">
+                            <label asp-for="AvatarFile" class="form-label fw-medium"></label>
+                            <input asp-for="AvatarFile" type="file" accept=".jpg,.jpeg,.png,.webp" class="form-control" />
+                            <span asp-validation-for="AvatarFile" class="text-danger small"></span>
+                        </div>
+                    </div>
+
+                    <div class="col-md-6">
+                        <label asp-for="FullName" class="form-label fw-medium"></label>
+                        <input asp-for="FullName" class="form-control tl-form-control" />
+                        <span asp-validation-for="FullName" class="text-danger small"></span>
+                    </div>
+
+                    <div class="col-md-6">
+                        <label asp-for="Email" class="form-label fw-medium"></label>
+                        <input asp-for="Email" class="form-control tl-form-control" readonly />
+                    </div>
+
+                    <div class="col-md-6">
+                        <label asp-for="PhoneNumber" class="form-label fw-medium"></label>
+                        <input asp-for="PhoneNumber" class="form-control tl-form-control" />
+                        <span asp-validation-for="PhoneNumber" class="text-danger small"></span>
+                    </div>
+
+                    <div class="col-md-6">
+                        <label asp-for="IdentityNumber" class="form-label fw-medium"></label>
+                        <input asp-for="IdentityNumber" class="form-control tl-form-control" placeholder="Số CCCD 12 số" />
+                    </div>
+
+                    <div class="col-12">
+                        <label asp-for="Address" class="form-label fw-medium"></label>
+                        <input asp-for="Address" class="form-control tl-form-control" />
+                    </div>
+
+                    <div class="col-md-4">
+                        <label asp-for="LicenseNumber" class="form-label fw-medium"></label>
+                        <input asp-for="LicenseNumber" class="form-control tl-form-control" />
+                    </div>
+
+                    <div class="col-md-4">
+                        <label asp-for="LicenseClass" class="form-label fw-medium"></label>
+                        <input asp-for="LicenseClass" class="form-control tl-form-control" placeholder="VD: C, FC" />
+                    </div>
+
+                    <div class="col-md-4">
+                        <label asp-for="LicenseExpiryDate" class="form-label fw-medium"></label>
+                        <input asp-for="LicenseExpiryDate" type="date" class="form-control tl-form-control" />
+                    </div>
+
+                    <div class="col-md-6">
+                        <label asp-for="YearsOfExperience" class="form-label fw-medium"></label>
+                        <input asp-for="YearsOfExperience" type="number" min="0" max="60" class="form-control tl-form-control" />
+                        <span asp-validation-for="YearsOfExperience" class="text-danger small"></span>
+                    </div>
+
+                    <div class="col-12 pt-2">
+                        <button type="submit" class="btn btn-tl-primary">Lưu thông tin hồ sơ</button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="col-lg-5">
+        <div class="tl-card p-4">
+            <h2 class="h5 fw-bold text-dark mb-2">Giấy tờ xác minh tài xế</h2>
+            <p class="small text-secondary mb-3">
+                Tải lên CCCD và Giấy phép lái xe (JPG, PNG, WEBP hoặc PDF ≤ 5 MB). Tệp được lưu bảo mật và chỉ Admin kiểm duyệt mới xem được.
+            </p>
+
+            <form asp-area="Driver" asp-controller="Profile" asp-action="UploadDocument" method="post" enctype="multipart/form-data" class="mb-4">
+                <div class="mb-2">
+                    <label class="form-label fw-medium small" for="documentType">Loại giấy tờ</label>
+                    <select id="documentType" name="documentType" class="form-select tl-form-control">
+                        <option value="@((byte)DocumentType.IdCard)">CMND / CCCD</option>
+                        <option value="@((byte)DocumentType.DriverLicense)">Giấy phép lái xe (GPLX)</option>
+                        <option value="@((byte)DocumentType.Other)">Giấy tờ bổ sung khác</option>
+                    </select>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label fw-medium small" for="documentFile">Chọn tệp</label>
+                    <input id="documentFile" name="documentFile" type="file" accept=".jpg,.jpeg,.png,.webp,.pdf" class="form-control" required />
+                </div>
+                <button type="submit" class="btn btn-tl-navy btn-sm">Tải lên giấy tờ</button>
+            </form>
+
+            <h3 class="h6 fw-bold text-dark mb-2">Danh sách giấy tờ đã nộp</h3>
+            @if (Model.Documents.Count == 0)
+            {
+                <p class="small text-secondary mb-0">Chưa có giấy tờ nào được tải lên.</p>
+            }
+            else
+            {
+                <div class="list-group list-group-flush">
+                    @foreach (var doc in Model.Documents)
+                    {
+                        var docStatusText = doc.Status switch
+                        {
+                            DocumentStatus.Approved => "Đã duyệt",
+                            DocumentStatus.Rejected => "Từ chối",
+                            _ => "Chờ duyệt"
+                        };
+                        <div class="list-group-item px-0 d-flex justify-content-between align-items-center gap-2">
+                            <div class="small">
+                                <div class="fw-semibold text-dark">@doc.OriginalFileName</div>
+                                <div class="text-secondary">@doc.DocumentType • @docStatusText</div>
+                            </div>
+                            <a class="btn btn-sm btn-outline-primary" asp-area="" asp-controller="Files" asp-action="Document" asp-route-id="@doc.Id" target="_blank">Xem</a>
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

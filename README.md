@@ -32,7 +32,7 @@
 | **2** | Khởi tạo ASP.NET Core MVC, cấu trúc thư mục, Layout & giao diện nền tảng | **Hoàn thành** |
 | **3** | Thiết kế Entity, `ApplicationDbContext`, kết nối SQL Server, Migration & Seed danh mục | **Hoàn thành** |
 | **4** | Đăng ký, Đăng nhập, Đăng xuất & Phân quyền Identity (3 Roles) | **Hoàn thành** |
-| **5** | Phân hệ Driver: Dashboard, Hồ sơ, Giấy tờ & Quản lý đa phương tiện | Chưa triển khai |
+| **5** | Phân hệ Driver: Dashboard, Hồ sơ, Giấy tờ & Quản lý đa phương tiện | **Hoàn thành** |
 | **6** | Phân hệ Shipper: Dashboard, Hồ sơ, Đăng chuyến & Quản lý chuyến | Chưa triển khai |
 | **7** | Marketplace Tìm kiếm, Lọc đa tiêu chí & Matching xe cho Tài xế | Chưa triển khai |
 | **8** | Nghiệp vụ Nhận chuyến FCFS, chống đồng thời & hiển thị thông tin tài xế | Chưa triển khai |
@@ -90,6 +90,12 @@
 2. **Nghiệp vụ Đăng ký, Đăng nhập & Đăng xuất (`AccountController`):** Đăng ký `Driver` hoặc `Shipper` trong Transaction (cấm tự đăng ký `Admin`), đăng nhập email/mật khẩu + Remember Me + kiểm tra `IsActive`, đăng xuất `POST`, trang `AccessDenied` (HTTP 403).
 3. **Phân quyền 3 Role & Layout Dashboard:** Tạo `_DashboardLayout.cshtml`, `_DashboardMenu.cshtml` và `DashboardController` riêng cho `Areas/Driver`, `Areas/Shipper`, `Areas/Admin` bảo vệ bằng `[Authorize(Roles = ...)]`.
 4. **Kiểm thử tự động (`TruckLink.Tests`):** Khởi tạo project test xUnit + `WebApplicationFactory` chạy trên DB test `TruckLinkDb_Test`; **6/6 test passed** (`Phase4AuthTests`).
+
+### Giai đoạn 5 – Phân hệ Tài xế & Quản lý Phương tiện (Hoàn thành)
+
+1. **Lưu trữ Tệp & Bảo mật Tài liệu:** Xây dựng `IFileStorageService` kiểm tra định dạng, dung lượng (≤ 5 MB) và magic bytes; lưu giấy tờ nhạy cảm ngoài `wwwroot` (`App_Data/private-docs`) và kiểm tra quyền chủ sở hữu / `Admin` qua `FilesController`.
+2. **Driver Dashboard & Hồ sơ (`Areas/Driver`):** Hiển thị trạng thái xác minh, KPI chuyến đang chạy/hoàn thành, xe đã duyệt, chuyến mới mở và thông báo; cập nhật thông tin cá nhân, GPLX, ảnh đại diện và nộp CCCD/GPLX.
+3. **Quản lý Đa phương tiện (`VehiclesController`):** Hỗ trợ thêm/sửa/xóa mềm/xem chi tiết nhiều xe với thuộc tính độc lập (loại xe, kiểu thùng, tải trọng, kích thước, thể tích, Container 20ft/40ft/45ft, ảnh đăng ký & đăng kiểm); tự động đặt lại `Pending` khi sửa thông số lõi; chặn sửa/xóa chéo giữa các tài xế (`8/8` test passed).
 
 ---
 

@@ -1,0 +1,94 @@
+@model Vehicle
+@{
+    ViewData["Title"] = $"Chi tiết xe {Model.LicensePlate}";
+    var (badgeClass, badgeText) = Model.VerificationStatus switch
+    {
+        VehicleVerificationStatus.Verified => ("bg-success", "Đã xác minh"),
+        VehicleVerificationStatus.Rejected => ("bg-danger", "Bị từ chối"),
+        VehicleVerificationStatus.Locked => ("bg-dark", "Bị khóa"),
+        _ => ("bg-warning text-dark", "Chờ xác minh")
+    };
+}
+
+<div class="tl-card p-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+        <div>
+            <h1 class="h4 fw-bold text-dark mb-1">Phương tiện @Model.LicensePlate</h1>
+            <span class="badge @badgeClass">@badgeText</span>
+        </div>
+        <div class="d-flex gap-2">
+            @if (Model.VerificationStatus != VehicleVerificationStatus.Locked)
+            {
+                <a class="btn btn-sm btn-tl-primary" asp-action="Edit" asp-route-id="@Model.Id">Chỉnh sửa</a>
+            }
+            <a class="btn btn-sm btn-tl-outline" asp-action="Index">Danh sách xe</a>
+        </div>
+    </div>
+
+    <div class="row g-4">
+        <div class="col-md-5">
+            @if (!string.IsNullOrWhiteSpace(Model.VehicleImageUrl))
+            {
+                <img src="@Model.VehicleImageUrl" alt="Ảnh xe @Model.LicensePlate" class="img-fluid rounded border w-100" />
+            }
+            else
+            {
+                <div class="p-5 bg-light rounded border text-center text-secondary small">Chưa có ảnh phương tiện</div>
+            }
+        </div>
+
+        <div class="col-md-7">
+            <dl class="row mb-0 small">
+                <dt class="col-sm-5 text-secondary">Loại phương tiện</dt>
+                <dd class="col-sm-7 fw-semibold">@Model.VehicleType.Name</dd>
+
+                <dt class="col-sm-5 text-secondary">Kiểu thùng</dt>
+                <dd class="col-sm-7 fw-semibold">@Model.BodyType.Name</dd>
+
+                <dt class="col-sm-5 text-secondary">Tải trọng cho phép</dt>
+                <dd class="col-sm-7 fw-semibold">@Model.PayloadCapacityTons.ToString("0.##") tấn</dd>
+
+                <dt class="col-sm-5 text-secondary">Container</dt>
+                <dd class="col-sm-7">@(Model.ContainerSizeFeet.HasValue ? $"{Model.ContainerSizeFeet} feet" : "Không áp dụng")</dd>
+
+                <dt class="col-sm-5 text-secondary">Kích thước thùng (D×R×C)</dt>
+                <dd class="col-sm-7">
+                    @(Model.LengthMeters.HasValue ? $"{Model.LengthMeters:0.##}m × {Model.WidthMeters:0.##}m × {Model.HeightMeters:0.##}m" : "Chưa khai báo")
+                </dd>
+
+                <dt class="col-sm-5 text-secondary">Thể tích chứa hàng</dt>
+                <dd class="col-sm-7">@(Model.CargoVolumeM3.HasValue ? $"{Model.CargoVolumeM3:0.##} m³" : "Chưa khai báo")</dd>
+
+                <dt class="col-sm-5 text-secondary">Hãng / Năm sản xuất</dt>
+                <dd class="col-sm-7">@($"{Model.Brand ?? "-"} / {(Model.ManufactureYear?.ToString() ?? "-")}")</dd>
+
+                <dt class="col-sm-5 text-secondary">Hạn đăng kiểm</dt>
+                <dd class="col-sm-7">@(Model.InspectionExpiryDate?.ToString("dd/MM/yyyy") ?? "Chưa cập nhật")</dd>
+
+                <dt class="col-sm-5 text-secondary">Giấy đăng ký xe</dt>
+                <dd class="col-sm-7">
+                    @if (!string.IsNullOrWhiteSpace(Model.RegistrationCertUrl))
+                    {
+                        <a asp-area="" asp-controller="Files" asp-action="VehicleCert" asp-route-vehicleId="@Model.Id" asp-route-certType="registration" target="_blank">Xem giấy đăng ký</a>
+                    }
+                    else
+                    {
+                        <span class="text-muted">Chưa tải lên</span>
+                    }
+                </dd>
+
+                <dt class="col-sm-5 text-secondary">Giấy đăng kiểm</dt>
+                <dd class="col-sm-7">
+                    @if (!string.IsNullOrWhiteSpace(Model.InspectionCertUrl))
+                    {
+                        <a asp-area="" asp-controller="Files" asp-action="VehicleCert" asp-route-vehicleId="@Model.Id" asp-route-certType="inspection" target="_blank">Xem giấy đăng kiểm</a>
+                    }
+                    else
+                    {
+                        <span class="text-muted">Chưa tải lên</span>
+                    }
+                </dd>
+            </dl>
+        </div>
+    </div>
+</div>

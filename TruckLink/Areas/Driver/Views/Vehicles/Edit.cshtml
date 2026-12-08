@@ -1,0 +1,30 @@
+@model VehicleFormViewModel
+@{
+    ViewData["Title"] = "Chỉnh sửa phương tiện";
+}
+
+<div class="tl-card p-4">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h1 class="h4 fw-bold text-dark mb-0">Chỉnh sửa phương tiện @Model.LicensePlate</h1>
+        <a class="btn btn-sm btn-tl-outline" asp-action="Index">Quay lại</a>
+    </div>
+
+    @if (Model.VerificationStatus == VehicleVerificationStatus.Verified)
+    {
+        <div class="alert alert-warning small">
+            Lưu ý: Nếu bạn thay đổi biển số, loại xe, kiểu thùng, tải trọng hoặc giấy tờ pháp lý, phương tiện sẽ tự động chuyển về trạng thái Chờ xác minh lại.
+        </div>
+    }
+
+    <form asp-action="Edit" asp-route-id="@Model.Id" method="post" enctype="multipart/form-data">
+        <partial name="_VehicleFormFields" model="Model" />
+        <div class="pt-4 d-flex gap-2">
+            <button type="submit" class="btn btn-tl-primary">Cập nhật phương tiện</button>
+            <a class="btn btn-tl-outline" asp-action="Index">Hủy</a>
+        </div>
+    </form>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

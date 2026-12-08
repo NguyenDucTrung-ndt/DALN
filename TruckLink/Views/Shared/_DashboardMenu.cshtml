@@ -15,6 +15,12 @@
         <li class="nav-item">
             <a class="@NavClass("Dashboard")" asp-area="Driver" asp-controller="Dashboard" asp-action="Index">Tổng quan Tài xế</a>
         </li>
+        <li class="nav-item">
+            <a class="@NavClass("Profile")" asp-area="Driver" asp-controller="Profile" asp-action="Index">Hồ sơ &amp; Giấy tờ</a>
+        </li>
+        <li class="nav-item">
+            <a class="@NavClass("Vehicles")" asp-area="Driver" asp-controller="Vehicles" asp-action="Index">Quản lý Phương tiện</a>
+        </li>
     }
     else if (area == AppRoles.Shipper)
     {
