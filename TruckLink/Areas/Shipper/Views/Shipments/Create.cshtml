@@ -18,6 +18,12 @@
     </form>
 </div>
 
+@section Styles {
+    <link rel="stylesheet" href="~/lib/leaflet/leaflet.css" />
+}
+
 @section Scripts {
     <partial name="_ValidationScriptsPartial" />
+    <script src="~/lib/leaflet/leaflet.js"></script>
+    <script src="~/js/shipment-map.js" asp-append-version="true"></script>
 }

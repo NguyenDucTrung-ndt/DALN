@@ -1,4 +1,5 @@
 @model ShipmentFormViewModel
+@using TruckLink.Helpers
 @{
     var containerTypeIds = string.Join(",", Model.ContainerSupportingTypeIds);
 }
@@ -94,6 +95,63 @@
         <label asp-for="DeliveryAddress" class="form-label fw-medium"></label>
         <input asp-for="DeliveryAddress" class="form-control tl-form-control" placeholder="Số nhà, kho nhận, đường..." />
         <span asp-validation-for="DeliveryAddress" class="text-danger small"></span>
+    </div>
+
+    <!-- Ghim tọa độ bản đồ & Quãng đường thực tế -->
+    <input type="hidden" id="PickupLatitude" name="PickupLatitude" value="@MapHelper.FormatCoord(Model.PickupLatitude)" />
+    <input type="hidden" id="PickupLongitude" name="PickupLongitude" value="@MapHelper.FormatCoord(Model.PickupLongitude)" />
+    <input type="hidden" id="DeliveryLatitude" name="DeliveryLatitude" value="@MapHelper.FormatCoord(Model.DeliveryLatitude)" />
+    <input type="hidden" id="DeliveryLongitude" name="DeliveryLongitude" value="@MapHelper.FormatCoord(Model.DeliveryLongitude)" />
+    <input type="hidden" id="EstimatedDistanceKm" name="EstimatedDistanceKm" value="@MapHelper.FormatCoord(Model.EstimatedDistanceKm)" />
+    <input type="hidden" id="EstimatedDurationMinutes" name="EstimatedDurationMinutes" value="@Model.EstimatedDurationMinutes" />
+
+    <div class="col-12">
+        <div class="tl-map-panel" data-tl-map-picker>
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                <div>
+                    <div class="fw-semibold text-dark">Định vị điểm lấy &amp; giao hàng trên bản đồ (tùy chọn nhưng khuyên dùng)</div>
+                    <div class="small text-secondary">Giúp tài xế định vị chính xác kho/bãi và mở chỉ đường Google Maps trực tiếp.</div>
+                </div>
+                <span class="badge bg-info text-dark d-none" data-map-distance></span>
+            </div>
+
+            <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                <div class="btn-group btn-group-sm" role="group" aria-label="Chọn điểm cần ghim">
+                    <button type="button" class="btn btn-primary active" data-map-mode="pickup" aria-pressed="true">
+                        Ghim Điểm lấy hàng (A)
+                    </button>
+                    <button type="button" class="btn btn-outline-secondary" data-map-mode="delivery" aria-pressed="false">
+                        Ghim Điểm giao hàng (B)
+                    </button>
+                </div>
+
+                <button type="button" class="btn btn-sm btn-outline-primary" data-map-geolocate>
+                    Định vị vị trí của tôi (GPS)
+                </button>
+                <button type="button" class="btn btn-sm btn-outline-secondary" data-map-geocode-address>
+                    Tìm theo địa chỉ đã nhập
+                </button>
+                <button type="button" class="btn btn-sm btn-outline-danger" data-map-clear>
+                    Xóa ghim đang chọn
+                </button>
+            </div>
+
+            <div class="input-group input-group-sm mb-2">
+                <input type="text" class="form-control" placeholder="Tìm địa điểm trên bản đồ (VD: KCN Tân Bình, Cảng Cát Lái...)" data-map-search-input />
+                <button type="button" class="btn btn-tl-outline" data-map-search-btn>Tìm địa điểm</button>
+            </div>
+
+            <div class="list-group tl-map-search-results mb-2 d-none" data-map-search-results></div>
+
+            <div class="tl-map-canvas" data-map-canvas></div>
+
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-2">
+                <div class="small text-dark fw-medium" data-map-coords-summary></div>
+                <div class="small text-secondary" data-map-status></div>
+            </div>
+            <span asp-validation-for="PickupLatitude" class="text-danger small d-block"></span>
+            <span asp-validation-for="DeliveryLatitude" class="text-danger small d-block"></span>
+        </div>
     </div>
 
     <div class="col-md-4">

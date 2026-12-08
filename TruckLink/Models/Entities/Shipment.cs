@@ -27,8 +27,14 @@ public class Shipment
     // Nhóm thông tin vận chuyển
     public string PickupProvince { get; set; } = string.Empty;
     public string PickupAddress { get; set; } = string.Empty;
+    public decimal? PickupLatitude { get; set; }
+    public decimal? PickupLongitude { get; set; }
     public string DeliveryProvince { get; set; } = string.Empty;
     public string DeliveryAddress { get; set; } = string.Empty;
+    public decimal? DeliveryLatitude { get; set; }
+    public decimal? DeliveryLongitude { get; set; }
+    public decimal? EstimatedDistanceKm { get; set; }
+    public int? EstimatedDurationMinutes { get; set; }
     public DateTime PickupTime { get; set; }
     public DateTime ExpectedDeliveryTime { get; set; }
     public decimal OfferedPrice { get; set; }

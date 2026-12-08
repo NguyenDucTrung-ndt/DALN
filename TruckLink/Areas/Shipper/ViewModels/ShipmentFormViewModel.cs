@@ -58,6 +58,12 @@ public class ShipmentFormViewModel : IValidatableObject
     [Display(Name = "Địa chỉ lấy hàng chi tiết")]
     public string PickupAddress { get; set; } = string.Empty;
 
+    [Range(-90, 90, ErrorMessage = "Vĩ độ điểm lấy hàng phải nằm trong khoảng -90 đến 90.")]
+    public decimal? PickupLatitude { get; set; }
+
+    [Range(-180, 180, ErrorMessage = "Kinh độ điểm lấy hàng phải nằm trong khoảng -180 đến 180.")]
+    public decimal? PickupLongitude { get; set; }
+
     [Required(ErrorMessage = "Vui lòng chọn Tỉnh/Thành phố giao hàng.")]
     [Display(Name = "Tỉnh/Thành phố giao hàng")]
     public string DeliveryProvince { get; set; } = string.Empty;
@@ -66,6 +72,18 @@ public class ShipmentFormViewModel : IValidatableObject
     [StringLength(300)]
     [Display(Name = "Địa chỉ giao hàng chi tiết")]
     public string DeliveryAddress { get; set; } = string.Empty;
+
+    [Range(-90, 90, ErrorMessage = "Vĩ độ điểm giao hàng phải nằm trong khoảng -90 đến 90.")]
+    public decimal? DeliveryLatitude { get; set; }
+
+    [Range(-180, 180, ErrorMessage = "Kinh độ điểm giao hàng phải nằm trong khoảng -180 đến 180.")]
+    public decimal? DeliveryLongitude { get; set; }
+
+    [Range(0, 20000, ErrorMessage = "Quãng đường ước tính không hợp lệ.")]
+    public decimal? EstimatedDistanceKm { get; set; }
+
+    [Range(0, 50000, ErrorMessage = "Thời gian dự kiến không hợp lệ.")]
+    public int? EstimatedDurationMinutes { get; set; }
 
     [Required(ErrorMessage = "Vui lòng chọn thời gian lấy hàng.")]
     [Display(Name = "Thời gian lấy hàng")]
@@ -154,6 +172,20 @@ public class ShipmentFormViewModel : IValidatableObject
             yield return new ValidationResult(
                 "Kích thước Container chỉ hỗ trợ 20 feet, 40 feet hoặc 45 feet.",
                 new[] { nameof(RequiredContainerSizeFeet) });
+        }
+
+        if (PickupLatitude.HasValue != PickupLongitude.HasValue)
+        {
+            yield return new ValidationResult(
+                "Tọa độ điểm lấy hàng phải có đủ cả Vĩ độ và Kinh độ.",
+                new[] { nameof(PickupLatitude) });
+        }
+
+        if (DeliveryLatitude.HasValue != DeliveryLongitude.HasValue)
+        {
+            yield return new ValidationResult(
+                "Tọa độ điểm giao hàng phải có đủ cả Vĩ độ và Kinh độ.",
+                new[] { nameof(DeliveryLatitude) });
         }
     }
 }

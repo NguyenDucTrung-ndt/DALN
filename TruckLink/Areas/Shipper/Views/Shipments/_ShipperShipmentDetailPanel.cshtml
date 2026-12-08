@@ -1,0 +1,340 @@
+@model Shipment
+@{
+    var (_, statusLabel) = ShipmentStatusHelper.GetBadge(Model.Status);
+    var pillClass = Model.Status switch
+    {
+        ShipmentStatus.Completed or ShipmentStatus.InTransit => "ptl-pill-green",
+        ShipmentStatus.Delivered or ShipmentStatus.GoingToPickup or ShipmentStatus.PickedUp => "ptl-pill-teal",
+        ShipmentStatus.Disputed or ShipmentStatus.Cancelled => "ptl-pill-red",
+        ShipmentStatus.Assigned => "ptl-pill-blue",
+        _ => "ptl-pill-amber"
+    };
+
+    var hasReviewed = (bool)(ViewBag.HasReviewed ?? false);
+    var distanceDisplay = Model.EstimatedDistanceKm.HasValue
+        ? $"{Model.EstimatedDistanceKm.Value:0.#} km"
+        : (MapHelper.CalculateDistanceKm(Model.PickupLatitude, Model.PickupLongitude, Model.DeliveryLatitude, Model.DeliveryLongitude) is double d
+            ? $"~{d:0.#} km"
+            : "Chưa định tuyến");
+    var durationDisplay = MapHelper.FormatDuration(Model.EstimatedDurationMinutes);
+}
+
+<!-- 1. Tiêu đề đơn & Hành động theo trạng thái -->
+<div class="ptl-card">
+    <div class="d-flex flex-wrap justify-content-between align-items-start gap-2">
+        <div>
+            <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                <h2 class="h5 fw-bold text-dark mb-0">@Model.ShipmentCode</h2>
+                <span class="ptl-pill @pillClass">@statusLabel</span>
+            </div>
+            <div class="small text-secondary">
+                Đăng lúc @Model.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")
+                • @Model.PickupProvince → @Model.DeliveryProvince
+            </div>
+        </div>
+
+        <div class="d-flex flex-wrap gap-2">
+            @if (Model.Status == ShipmentStatus.Open)
+            {
+                <a class="btn btn-sm btn-tl-primary" asp-area="Shipper" asp-controller="Shipments" asp-action="Edit" asp-route-id="@Model.Id">Chỉnh sửa</a>
+            }
+            @if (Model.Status == ShipmentStatus.Delivered)
+            {
+                <form asp-area="Shipper" asp-controller="Shipments" asp-action="ConfirmCompleted" asp-route-id="@Model.Id" method="post" class="d-inline">
+                    <button type="submit" class="btn btn-sm btn-success fw-semibold">Xác nhận hoàn thành</button>
+                </form>
+            }
+            @if (Model.Status is ShipmentStatus.Assigned or ShipmentStatus.GoingToPickup or ShipmentStatus.PickedUp or ShipmentStatus.InTransit or ShipmentStatus.Delivered)
+            {
+                <button type="button" class="btn btn-sm btn-outline-warning text-dark" data-bs-toggle="modal" data-bs-target="#shipperDisputeModal">
+                    Báo cáo sự cố / Khiếu nại
+                </button>
+            }
+            @if (Model.Status == ShipmentStatus.Open || Model.Status == ShipmentStatus.Assigned)
+            {
+                <button type="button" class="btn btn-sm btn-outline-danger" data-bs-toggle="modal" data-bs-target="#cancelShipmentModal">
+                    Hủy chuyến
+                </button>
+            }
+            <a class="btn btn-sm btn-tl-outline" asp-area="Shipper" asp-controller="Shipments" asp-action="Details" asp-route-id="@Model.Id">Mở toàn trang</a>
+        </div>
+    </div>
+</div>
+
+<!-- 2. Thanh gán Tài xế đảm nhận (tuân thủ BR-08: chỉ hiện khi Status != Open) -->
+<div class="ptl-assign-bar">
+    @if (Model.AssignedDriver != null && Model.Status != ShipmentStatus.Open)
+    {
+        <div class="d-flex flex-wrap align-items-center gap-2 small">
+            <span class="text-secondary">Tài xế đảm nhận:</span>
+            <span class="ptl-partner-pill">@Model.AssignedDriver.User.FullName</span>
+            <span class="ptl-pill ptl-pill-green">Đã xác minh</span>
+            <span class="ptl-pill ptl-pill-blue">SĐT: @Model.AssignedDriver.User.PhoneNumber</span>
+        </div>
+        @if (Model.AssignedVehicle != null)
+        {
+            <div class="small text-secondary">
+                Xe: <strong class="text-dark">@Model.AssignedVehicle.LicensePlate</strong>
+                (@Model.AssignedVehicle.VehicleType.Name • @Model.AssignedVehicle.BodyType.Name • @Model.AssignedVehicle.PayloadCapacityTons.ToString("0.##")T)
+            </div>
+        }
+    }
+    else
+    {
+        <div class="d-flex align-items-center gap-2 small text-secondary">
+            <span class="ptl-dot is-amber"></span>
+            <span>Thông tin liên hệ chi tiết của tài xế sẽ hiển thị tại đây ngay sau khi có tài xế nhận chuyến thành công.</span>
+        </div>
+    }
+</div>
+
+<!-- 3. Điểm dừng & Hàng hóa (Stops and items) -->
+<div class="ptl-card">
+    <h3 class="h6 fw-bold text-dark mb-3">Điểm dừng &amp; Hàng hóa</h3>
+
+    <div class="ptl-stop-row">
+        <span class="ptl-stop-dot is-pickup">A</span>
+        <div class="flex-grow-1 min-w-0">
+            <div class="d-flex flex-wrap justify-content-between gap-1">
+                <strong class="small text-dark">Điểm lấy hàng • @Model.PickupProvince</strong>
+                <span class="small text-secondary">@Model.PickupTime.ToString("dd/MM/yyyy HH:mm")</span>
+            </div>
+            <div class="small text-secondary">@Model.PickupAddress</div>
+        </div>
+    </div>
+
+    <div class="ptl-cargo-box">
+        <strong>@Model.CargoName</strong> (@Model.CargoType)
+        • @Model.WeightTons.ToString("0.##") tấn
+        @(Model.Quantity.HasValue ? $"• {Model.Quantity} {Model.QuantityUnit}" : "")
+        @(Model.VolumeM3.HasValue ? $"• {Model.VolumeM3:0.##} m³" : "")
+        @(!string.IsNullOrWhiteSpace(Model.CargoDimensions) ? $"• {Model.CargoDimensions}" : "")
+    </div>
+
+    <div class="ptl-stop-row">
+        <span class="ptl-stop-dot is-drop">B</span>
+        <div class="flex-grow-1 min-w-0">
+            <div class="d-flex flex-wrap justify-content-between gap-1">
+                <strong class="small text-dark">Điểm giao hàng • @Model.DeliveryProvince</strong>
+                <span class="small text-secondary">Dự kiến: @Model.ExpectedDeliveryTime.ToString("dd/MM/yyyy HH:mm")</span>
+            </div>
+            <div class="small text-secondary">@Model.DeliveryAddress</div>
+        </div>
+    </div>
+</div>
+
+<!-- 4. Thông số vận chuyển (trái) & Bản đồ lộ trình (phải) -->
+<div class="row g-3">
+    <div class="col-xl-5">
+        <div class="ptl-card h-100">
+            <h3 class="h6 fw-bold text-dark mb-3">Thông số vận chuyển</h3>
+            <div>
+                <div class="ptl-spec-row">
+                    <span class="text-secondary">Tổng quãng đường</span>
+                    <strong class="text-dark">@distanceDisplay</strong>
+                </div>
+                <div class="ptl-spec-row">
+                    <span class="text-secondary">Thời gian dự kiến</span>
+                    <strong class="text-dark">@(string.IsNullOrEmpty(durationDisplay) ? "--" : $"~{durationDisplay}")</strong>
+                </div>
+                <div class="ptl-spec-row">
+                    <span class="text-secondary">Tổng khối lượng</span>
+                    <strong class="text-dark">@Model.WeightTons.ToString("0.##") tấn</strong>
+                </div>
+                <div class="ptl-spec-row">
+                    <span class="text-secondary">Giá cước đề xuất</span>
+                    <strong class="text-primary">@Model.OfferedPrice.ToString("N0") VNĐ</strong>
+                </div>
+                <div class="ptl-spec-row">
+                    <span class="text-secondary">Loại xe yêu cầu</span>
+                    <strong class="text-dark">@Model.Requirement?.RequiredVehicleType.Name (≥ @Model.Requirement?.MinPayloadTons.ToString("0.##")T)</strong>
+                </div>
+                <div class="ptl-spec-row">
+                    <span class="text-secondary">Kiểu thùng xe</span>
+                    <strong class="text-dark">
+                        @(Model.Requirement?.RequiredBodyType?.Name ?? "Không bắt buộc")
+                        @(Model.Requirement?.RequiredContainerSizeFeet.HasValue == true ? $"({Model.Requirement.RequiredContainerSizeFeet}ft)" : "")
+                    </strong>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-xl-7">
+        <partial name="_ShipmentMapCard" model="Model" />
+    </div>
+</div>
+
+<!-- 5. Ghi chú / Đánh giá (trái) & Chứng từ / Lịch sử trạng thái (phải) -->
+<div class="row g-3">
+    <div class="col-xl-5 d-grid gap-3">
+        <div class="ptl-card">
+            <h3 class="h6 fw-bold text-dark mb-2">Ghi chú &amp; Yêu cầu</h3>
+            @if (!string.IsNullOrWhiteSpace(Model.Notes) || !string.IsNullOrWhiteSpace(Model.Requirement?.SpecialRequirements) || !string.IsNullOrWhiteSpace(Model.Description))
+            {
+                <div class="small d-grid gap-2 text-secondary">
+                    @if (!string.IsNullOrWhiteSpace(Model.Description))
+                    {
+                        <div><strong class="text-dark">Mô tả:</strong> @Model.Description</div>
+                    }
+                    @if (!string.IsNullOrWhiteSpace(Model.Notes))
+                    {
+                        <div><strong class="text-dark">Ghi chú:</strong> @Model.Notes</div>
+                    }
+                    @if (!string.IsNullOrWhiteSpace(Model.Requirement?.SpecialRequirements))
+                    {
+                        <div><strong class="text-dark">Yêu cầu đặc biệt:</strong> @Model.Requirement.SpecialRequirements</div>
+                    }
+                </div>
+            }
+            else
+            {
+                <p class="small text-secondary mb-0">Không có ghi chú bổ sung cho chuyến hàng này.</p>
+            }
+        </div>
+
+        @if (Model.Status == ShipmentStatus.Completed && Model.AssignedDriver != null)
+        {
+            <div class="ptl-card">
+                <h3 class="h6 fw-bold text-dark mb-3">Đánh giá tài xế</h3>
+                @if (hasReviewed)
+                {
+                    var myReview = Model.Reviews.FirstOrDefault();
+                    <div class="alert alert-success small mb-0">
+                        Bạn đã đánh giá <strong>@(myReview?.Rating ?? 5) / 5 sao</strong>.
+                        @if (!string.IsNullOrWhiteSpace(myReview?.Comment))
+                        {
+                            <div class="mt-1">"@myReview.Comment"</div>
+                        }
+                    </div>
+                }
+                else
+                {
+                    <form asp-area="Shipper" asp-controller="Reviews" asp-action="Create" method="post">
+                        <input type="hidden" name="shipmentId" value="@Model.Id" />
+                        <div class="mb-2">
+                            <label class="form-label small fw-medium" for="rating">Số sao</label>
+                            <select id="rating" name="rating" class="form-select form-select-sm tl-form-control">
+                                <option value="5">5 sao – Rất hài lòng</option>
+                                <option value="4">4 sao – Tốt</option>
+                                <option value="3">3 sao – Bình thường</option>
+                                <option value="2">2 sao – Chưa đạt</option>
+                                <option value="1">1 sao – Kém</option>
+                            </select>
+                        </div>
+                        <div class="mb-2">
+                            <label class="form-label small fw-medium" for="comment">Nhận xét</label>
+                            <textarea id="comment" name="comment" rows="2" class="form-control form-control-sm" maxlength="1000" placeholder="Chia sẻ trải nghiệm giao nhận..."></textarea>
+                        </div>
+                        <div class="d-grid">
+                            <button type="submit" class="btn btn-tl-primary btn-sm">Gửi đánh giá</button>
+                        </div>
+                    </form>
+                }
+            </div>
+        }
+    </div>
+
+    <div class="col-xl-7">
+        <div class="ptl-card h-100">
+            <h3 class="h6 fw-bold text-dark mb-3">Chứng từ &amp; Lịch sử trạng thái</h3>
+            @if (!string.IsNullOrWhiteSpace(Model.CargoImageUrl))
+            {
+                <div class="mb-3">
+                    <a href="@Model.CargoImageUrl" target="_blank" class="btn btn-sm btn-tl-outline">Xem ảnh hàng hóa đính kèm</a>
+                </div>
+            }
+            <div class="list-group list-group-flush small">
+                @foreach (var hist in Model.StatusHistories)
+                {
+                    var (hBadge, hLabel) = ShipmentStatusHelper.GetBadge(hist.NewStatus);
+                    <div class="list-group-item px-0 bg-transparent">
+                        <div class="d-flex justify-content-between align-items-center mb-1">
+                            <span class="badge @hBadge">@hLabel</span>
+                            <span class="text-secondary">@hist.ChangedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</span>
+                        </div>
+                        @if (!string.IsNullOrWhiteSpace(hist.Note))
+                        {
+                            <div class="text-dark">@hist.Note</div>
+                        }
+                        @if (!string.IsNullOrWhiteSpace(hist.ProofImageUrl))
+                        {
+                            <div class="mt-1">
+                                <a href="@hist.ProofImageUrl" target="_blank" class="fw-semibold">Xem ảnh minh chứng bàn giao</a>
+                            </div>
+                        }
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+</div>
+
+@if (Model.Status is ShipmentStatus.Assigned or ShipmentStatus.GoingToPickup or ShipmentStatus.PickedUp or ShipmentStatus.InTransit or ShipmentStatus.Delivered)
+{
+    <div class="modal fade" id="shipperDisputeModal" tabindex="-1" aria-labelledby="shipperDisputeModalLabel" aria-hidden="true">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <form asp-area="Shipper" asp-controller="Complaints" asp-action="Create" method="post" enctype="multipart/form-data">
+                    <input type="hidden" name="shipmentId" value="@Model.Id" />
+                    <div class="modal-header">
+                        <h5 class="modal-title fw-bold" id="shipperDisputeModalLabel">Báo cáo sự cố / Khiếu nại @Model.ShipmentCode</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+                    </div>
+                    <div class="modal-body">
+                        <div class="mb-3">
+                            <label class="form-label small fw-medium" for="shpCat">Danh mục sự cố</label>
+                            <select id="shpCat" name="category" class="form-select tl-form-control">
+                                <option value="@((byte)ComplaintCategory.CargoDamage)">Hàng hóa hư hỏng / mất mát</option>
+                                <option value="@((byte)ComplaintCategory.LateDelivery)">Giao hàng chậm trễ</option>
+                                <option value="@((byte)ComplaintCategory.Behavior)">Thái độ / vi phạm quy trình</option>
+                                <option value="@((byte)ComplaintCategory.Payment)">Tranh chấp cước phí</option>
+                                <option value="@((byte)ComplaintCategory.Other)">Khác</option>
+                            </select>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label small fw-medium" for="shpTitle">Tiêu đề</label>
+                            <input id="shpTitle" name="title" class="form-control tl-form-control" required maxlength="200" />
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label small fw-medium" for="shpDesc">Mô tả chi tiết</label>
+                            <textarea id="shpDesc" name="description" rows="3" class="form-control" required maxlength="2000"></textarea>
+                        </div>
+                        <div>
+                            <label class="form-label small fw-medium" for="shpEvidence">Ảnh bằng chứng (tùy chọn)</label>
+                            <input id="shpEvidence" name="evidenceImage" type="file" accept=".jpg,.jpeg,.png,.webp" class="form-control" />
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-sm btn-tl-outline" data-bs-dismiss="modal">Đóng</button>
+                        <button type="submit" class="btn btn-sm btn-danger">Gửi khiếu nại</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+}
+
+@if (Model.Status == ShipmentStatus.Open || Model.Status == ShipmentStatus.Assigned)
+{
+    <div class="modal fade" id="cancelShipmentModal" tabindex="-1" aria-labelledby="cancelShipmentModalLabel" aria-hidden="true">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <form asp-area="Shipper" asp-controller="Shipments" asp-action="Cancel" asp-route-id="@Model.Id" method="post">
+                    <div class="modal-header">
+                        <h5 class="modal-title fw-bold" id="cancelShipmentModalLabel">Xác nhận hủy chuyến @Model.ShipmentCode</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+                    </div>
+                    <div class="modal-body">
+                        <label class="form-label fw-medium small" for="cancellationReason">Lý do hủy chuyến <span class="text-danger">*</span></label>
+                        <textarea id="cancellationReason" name="cancellationReason" rows="3" class="form-control" required placeholder="Nhập lý do hủy..."></textarea>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-sm btn-tl-outline" data-bs-dismiss="modal">Đóng</button>
+                        <button type="submit" class="btn btn-sm btn-danger">Xác nhận hủy</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+}

@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using TruckLink.Areas.Driver.ViewModels;
 using TruckLink.Constants;
 using TruckLink.Data;
 using TruckLink.Models.Enums;
@@ -28,7 +29,7 @@ public class TripsController : Controller
     }
 
     [HttpGet]
-    public async Task<IActionResult> Index()
+    public async Task<IActionResult> Index([FromQuery] string? filter = null, [FromQuery] int? selectedId = null)
     {
         var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
         var driver = await _dbContext.Drivers
@@ -40,16 +41,59 @@ public class TripsController : Controller
             return NotFound();
         }
 
-        var bookings = await _dbContext.Bookings
+        var normalizedFilter = filter?.Trim().ToLowerInvariant();
+        var query = _dbContext.Bookings
             .AsNoTracking()
             .Include(b => b.Shipment)
+                .ThenInclude(s => s.Shipper)
+                    .ThenInclude(sh => sh.User)
             .Include(b => b.Vehicle)
                 .ThenInclude(v => v.VehicleType)
-            .Where(b => b.DriverId == driver.Id)
+            .Where(b => b.DriverId == driver.Id);
+
+        query = normalizedFilter switch
+        {
+            "pickup" => query.Where(b => b.Shipment.Status == ShipmentStatus.Assigned || b.Shipment.Status == ShipmentStatus.GoingToPickup),
+            "in_transit" => query.Where(b => b.Shipment.Status == ShipmentStatus.PickedUp || b.Shipment.Status == ShipmentStatus.InTransit || b.Shipment.Status == ShipmentStatus.Delivered),
+            "completed" => query.Where(b => b.Shipment.Status == ShipmentStatus.Completed),
+            "cancelled" => query.Where(b => b.Shipment.Status == ShipmentStatus.Cancelled || b.Shipment.Status == ShipmentStatus.Disputed),
+            _ => query
+        };
+
+        var bookings = await query
             .OrderByDescending(b => b.BookedAt)
             .ToListAsync();
 
-        return View(bookings);
+        Models.Entities.Shipment? selectedShipment = null;
+        if (bookings.Count > 0)
+        {
+            var targetShipmentId = selectedId.HasValue && bookings.Any(b => b.ShipmentId == selectedId.Value)
+                ? selectedId.Value
+                : bookings[0].ShipmentId;
+
+            selectedShipment = await _dbContext.Shipments
+                .AsNoTracking()
+                .Include(s => s.Shipper)
+                    .ThenInclude(sh => sh.User)
+                .Include(s => s.AssignedVehicle!)
+                    .ThenInclude(v => v.VehicleType)
+                .Include(s => s.AssignedVehicle!)
+                    .ThenInclude(v => v.BodyType)
+                .Include(s => s.Requirement!)
+                    .ThenInclude(r => r.RequiredVehicleType)
+                .Include(s => s.Requirement!)
+                    .ThenInclude(r => r.RequiredBodyType)
+                .Include(s => s.StatusHistories.OrderByDescending(h => h.ChangedAt))
+                .Include(s => s.Bookings.OrderByDescending(b => b.BookedAt))
+                .FirstOrDefaultAsync(s => s.Id == targetShipmentId);
+        }
+
+        return View(new DriverTripsPortalViewModel
+        {
+            ActiveFilter = normalizedFilter,
+            Bookings = bookings,
+            SelectedShipment = selectedShipment
+        });
     }
 
     [HttpPost]
@@ -110,6 +154,8 @@ public class TripsController : Controller
                 .ThenInclude(v => v.BodyType)
             .Include(s => s.Requirement!)
                 .ThenInclude(r => r.RequiredVehicleType)
+            .Include(s => s.Requirement!)
+                .ThenInclude(r => r.RequiredBodyType)
             .Include(s => s.StatusHistories.OrderByDescending(h => h.ChangedAt))
             .Include(s => s.Bookings.OrderByDescending(b => b.BookedAt))
             .FirstOrDefaultAsync(s => s.Id == id);

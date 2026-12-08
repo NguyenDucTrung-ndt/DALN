@@ -1,0 +1,277 @@
+@model TruckLink.ViewModels.PortalSidebarViewModel
+@using TruckLink.Constants
+@using TruckLink.Models.Enums
+@{
+    var isDriver = string.Equals(Model.Role, AppRoles.Driver, StringComparison.OrdinalIgnoreCase);
+    var ctrl = Model.CurrentController;
+    var filter = (Model.ActiveFilter ?? "").Trim().ToLowerInvariant();
+    var collapseId = Model.IsMobile ? "ptlGroupMobile" : "ptlGroupDesktop";
+    var darkSwitchId = Model.IsMobile ? "ptlDarkSwitchMobile" : "ptlDarkSwitchDesktop";
+
+    string NavClass(string targetCtrl, string? targetFilter = null)
+    {
+        var matchCtrl = string.Equals(ctrl, targetCtrl, StringComparison.OrdinalIgnoreCase);
+        if (!matchCtrl) return "ptl-nav-link";
+        if (targetFilter == null)
+        {
+            return string.IsNullOrEmpty(filter) ? "ptl-nav-link active" : "ptl-nav-link";
+        }
+        return string.Equals(filter, targetFilter, StringComparison.OrdinalIgnoreCase)
+            ? "ptl-nav-link active"
+            : "ptl-nav-link";
+    }
+}
+
+<div class="ptl-sidebar-inner d-flex flex-column h-100">
+    <!-- Nút CTA chính kiểu pill vàng giống ảnh mẫu -->
+    <div class="mb-3">
+        @if (isDriver)
+        {
+            <a class="ptl-cta-yellow w-100" asp-area="Driver" asp-controller="Marketplace" asp-action="Index">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><circle cx="11" cy="11" r="8" /><path d="m21 21-4.3-4.3" /></svg>
+                <span>Tìm chuyến ngay</span>
+            </a>
+        }
+        else
+        {
+            <a class="ptl-cta-yellow w-100" asp-area="Shipper" asp-controller="Shipments" asp-action="Create">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 5v14" /><path d="M5 12h14" /></svg>
+                <span>Đăng chuyến mới</span>
+            </a>
+        }
+    </div>
+
+    <nav class="flex-grow-1" aria-label="Menu điều hướng">
+        <ul class="list-unstyled d-grid gap-1 mb-0">
+            <li>
+                <a class="@NavClass("Dashboard")" asp-area="@Model.Role" asp-controller="Dashboard" asp-action="Index">
+                    <span class="ptl-nav-icon" aria-hidden="true">
+                        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect width="7" height="9" x="3" y="3" rx="1" /><rect width="7" height="5" x="14" y="3" rx="1" /><rect width="7" height="9" x="14" y="12" rx="1" /><rect width="7" height="5" x="3" y="16" rx="1" /></svg>
+                    </span>
+                    <span>Tổng quan</span>
+                </a>
+            </li>
+
+            @if (isDriver)
+            {
+                <!-- Nhóm Chuyến của tôi (mở rộng mặc định giống My transports) -->
+                <li>
+                    <button class="ptl-nav-link ptl-group-toggle @(string.Equals(ctrl, "Trips", StringComparison.OrdinalIgnoreCase) ? "is-group-active" : "")"
+                            type="button" data-bs-toggle="collapse" data-bs-target="#@collapseId" aria-expanded="true" aria-controls="@collapseId">
+                        <span class="ptl-nav-icon" aria-hidden="true">
+                            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2" /><path d="M15 18H9" /><path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14" /><circle cx="17" cy="18" r="2" /><circle cx="7" cy="18" r="2" /></svg>
+                        </span>
+                        <span>Chuyến của tôi</span>
+                        <span class="ptl-caret ms-auto" aria-hidden="true">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m18 15-6-6-6 6" /></svg>
+                        </span>
+                    </button>
+                    <div class="collapse show" id="@collapseId">
+                        <ul class="list-unstyled ptl-subnav d-grid gap-1 mt-1 mb-1">
+                            <li>
+                                <a class="@NavClass("Trips", "") ptl-sub-link" asp-area="Driver" asp-controller="Trips" asp-action="Index">
+                                    <span>Tất cả chuyến</span>
+                                    @if (Model.DriverTotalTrips > 0)
+                                    {
+                                        <span class="ptl-count">@Model.DriverTotalTrips</span>
+                                    }
+                                </a>
+                            </li>
+                            <li>
+                                <a class="@NavClass("Trips", "pickup") ptl-sub-link" asp-area="Driver" asp-controller="Trips" asp-action="Index" asp-route-filter="pickup">
+                                    <span>Chờ / Đi lấy hàng</span>
+                                    @if (Model.DriverPickupTrips > 0)
+                                    {
+                                        <span class="ptl-count ptl-count-amber">@Model.DriverPickupTrips</span>
+                                    }
+                                </a>
+                            </li>
+                            <li>
+                                <a class="@NavClass("Trips", "in_transit") ptl-sub-link" asp-area="Driver" asp-controller="Trips" asp-action="Index" asp-route-filter="in_transit">
+                                    <span>Đang vận chuyển</span>
+                                    @if (Model.DriverInTransitTrips > 0)
+                                    {
+                                        <span class="ptl-count ptl-count-green">@Model.DriverInTransitTrips</span>
+                                    }
+                                </a>
+                            </li>
+                            <li>
+                                <a class="@NavClass("Trips", "completed") ptl-sub-link" asp-area="Driver" asp-controller="Trips" asp-action="Index" asp-route-filter="completed">
+                                    <span>Đã hoàn thành</span>
+                                    @if (Model.DriverCompletedTrips > 0)
+                                    {
+                                        <span class="ptl-count">@Model.DriverCompletedTrips</span>
+                                    }
+                                </a>
+                            </li>
+                        </ul>
+                    </div>
+                </li>
+
+                <li>
+                    <a class="@NavClass("Marketplace")" asp-area="Driver" asp-controller="Marketplace" asp-action="Index">
+                        <span class="ptl-nav-icon" aria-hidden="true">
+                            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="11" cy="11" r="8" /><path d="m21 21-4.3-4.3" /></svg>
+                        </span>
+                        <span>Tìm chuyến (Sàn)</span>
+                        @if (Model.OpenMarketplaceCount > 0)
+                        {
+                            <span class="ptl-count">@Model.OpenMarketplaceCount</span>
+                        }
+                    </a>
+                </li>
+
+                <li>
+                    <a class="@NavClass("Vehicles")" asp-area="Driver" asp-controller="Vehicles" asp-action="Index">
+                        <span class="ptl-nav-icon" aria-hidden="true">
+                            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M10 17h4V5H2v12h3" /><path d="M20 17h2v-3.34a4 4 0 0 0-1.17-2.83L19 9h-5v8h1" /><circle cx="7.5" cy="17.5" r="2.5" /><circle cx="17.5" cy="17.5" r="2.5" /></svg>
+                        </span>
+                        <span>Phương tiện</span>
+                        <span class="ptl-count">@Model.VerifiedVehiclesCount/@Model.TotalVehiclesCount</span>
+                    </a>
+                </li>
+
+                <li>
+                    <a class="@NavClass("Profile")" asp-area="Driver" asp-controller="Profile" asp-action="Index">
+                        <span class="ptl-nav-icon" aria-hidden="true">
+                            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" /><circle cx="12" cy="7" r="4" /></svg>
+                        </span>
+                        <span>Hồ sơ &amp; Giấy tờ</span>
+                    </a>
+                </li>
+            }
+            else
+            {
+                <!-- Nhóm Chuyến hàng của Chủ hàng -->
+                <li>
+                    <button class="ptl-nav-link ptl-group-toggle @(string.Equals(ctrl, "Shipments", StringComparison.OrdinalIgnoreCase) ? "is-group-active" : "")"
+                            type="button" data-bs-toggle="collapse" data-bs-target="#@collapseId" aria-expanded="true" aria-controls="@collapseId">
+                        <span class="ptl-nav-icon" aria-hidden="true">
+                            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z" /><path d="m3.3 7 8.7 5 8.7-5" /><path d="M12 22V12" /></svg>
+                        </span>
+                        <span>Đơn vận chuyển</span>
+                        <span class="ptl-caret ms-auto" aria-hidden="true">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m18 15-6-6-6 6" /></svg>
+                        </span>
+                    </button>
+                    <div class="collapse show" id="@collapseId">
+                        <ul class="list-unstyled ptl-subnav d-grid gap-1 mt-1 mb-1">
+                            <li>
+                                <a class="@NavClass("Shipments", "") ptl-sub-link" asp-area="Shipper" asp-controller="Shipments" asp-action="Index">
+                                    <span>Tất cả đơn</span>
+                                    @if (Model.ShipperTotalShipments > 0)
+                                    {
+                                        <span class="ptl-count">@Model.ShipperTotalShipments</span>
+                                    }
+                                </a>
+                            </li>
+                            <li>
+                                <a class="@NavClass("Shipments", "open") ptl-sub-link" asp-area="Shipper" asp-controller="Shipments" asp-action="Index" asp-route-filter="open">
+                                    <span>Đang tìm tài xế</span>
+                                    @if (Model.ShipperOpenCount > 0)
+                                    {
+                                        <span class="ptl-count ptl-count-amber">@Model.ShipperOpenCount</span>
+                                    }
+                                </a>
+                            </li>
+                            <li>
+                                <a class="@NavClass("Shipments", "active") ptl-sub-link" asp-area="Shipper" asp-controller="Shipments" asp-action="Index" asp-route-filter="active">
+                                    <span>Đã gán / Đang giao</span>
+                                    @if (Model.ShipperActiveCount > 0)
+                                    {
+                                        <span class="ptl-count ptl-count-green">@Model.ShipperActiveCount</span>
+                                    }
+                                </a>
+                            </li>
+                            <li>
+                                <a class="@NavClass("Shipments", "completed") ptl-sub-link" asp-area="Shipper" asp-controller="Shipments" asp-action="Index" asp-route-filter="completed">
+                                    <span>Hoàn thành</span>
+                                    @if (Model.ShipperCompletedCount > 0)
+                                    {
+                                        <span class="ptl-count">@Model.ShipperCompletedCount</span>
+                                    }
+                                </a>
+                            </li>
+                            <li>
+                                <a class="@NavClass("Shipments", "cancelled") ptl-sub-link" asp-area="Shipper" asp-controller="Shipments" asp-action="Index" asp-route-filter="cancelled">
+                                    <span>Đã hủy</span>
+                                    @if (Model.ShipperCancelledCount > 0)
+                                    {
+                                        <span class="ptl-count">@Model.ShipperCancelledCount</span>
+                                    }
+                                </a>
+                            </li>
+                        </ul>
+                    </div>
+                </li>
+
+                <li>
+                    <a class="@NavClass("Profile")" asp-area="Shipper" asp-controller="Profile" asp-action="Index">
+                        <span class="ptl-nav-icon" aria-hidden="true">
+                            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" /><circle cx="12" cy="7" r="4" /></svg>
+                        </span>
+                        <span>Hồ sơ Chủ hàng</span>
+                    </a>
+                </li>
+
+                <li>
+                    <a class="@NavClass("Complaints")" asp-area="Shipper" asp-controller="Complaints" asp-action="Index">
+                        <span class="ptl-nav-icon" aria-hidden="true">
+                            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z" /><path d="M12 9v4" /><path d="M12 17h.01" /></svg>
+                        </span>
+                        <span>Khiếu nại của tôi</span>
+                        @if (Model.ShipperOpenComplaintsCount > 0)
+                        {
+                            <span class="ptl-count ptl-count-amber">@Model.ShipperOpenComplaintsCount</span>
+                        }
+                    </a>
+                </li>
+            }
+
+            <li>
+                <a class="ptl-nav-link" asp-area="" asp-controller="Notifications" asp-action="Index">
+                    <span class="ptl-nav-icon" aria-hidden="true">
+                        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" /><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" /></svg>
+                    </span>
+                    <span>Thông báo</span>
+                </a>
+            </li>
+        </ul>
+    </nav>
+
+    <!-- Chân Sidebar: Trạng thái xác minh + Dark mode + Đăng xuất -->
+    <div class="pt-2 mt-3 border-top ptl-sidebar-footer">
+        <div class="ptl-verify-pill mb-2">
+            @{
+                var (dotClass, vText) = Model.VerificationStatus switch
+                {
+                    AccountVerificationStatus.Verified => ("is-green", "Tài khoản đã xác minh"),
+                    AccountVerificationStatus.Rejected => ("is-red", "Hồ sơ bị từ chối"),
+                    AccountVerificationStatus.Suspended => ("is-red", "Tài khoản tạm khóa"),
+                    _ => ("is-amber", "Đang chờ xác minh")
+                };
+            }
+            <span class="ptl-dot @dotClass"></span>
+            <span class="small fw-medium text-truncate">@vText</span>
+        </div>
+
+        <div class="d-flex align-items-center justify-content-between px-2 py-2 rounded ptl-theme-row">
+            <label class="d-flex align-items-center gap-2 small fw-medium mb-0 cursor-pointer" for="@darkSwitchId">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" /></svg>
+                <span>Chế độ tối</span>
+            </label>
+            <div class="form-check form-switch mb-0">
+                <input class="form-check-input" type="checkbox" role="switch" id="@darkSwitchId" data-ptl-theme-toggle aria-label="Bật tắt chế độ tối" />
+            </div>
+        </div>
+
+        <form asp-area="" asp-controller="Account" asp-action="Logout" method="post" class="d-grid mt-1">
+            <button type="submit" class="ptl-nav-link text-danger border-0 bg-transparent text-start w-100">
+                <span class="ptl-nav-icon" aria-hidden="true">
+                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /><polyline points="16 17 21 12 16 7" /><line x1="21" x2="9" y1="12" y2="12" /></svg>
+                </span>
+                <span>Đăng xuất</span>
+            </button>
+        </form>
+    </div>
+</div>

@@ -24,62 +24,82 @@
     </div>
 </div>
 
-<div class="row g-4">
-    <div class="col-lg-7">
-        <div class="tl-card p-4">
-            <h2 class="h5 fw-bold text-dark mb-3">Thông tin hàng hóa &amp; Yêu cầu vận chuyển</h2>
+<div class="row g-3">
+    <div class="col-lg-7 d-grid gap-3">
+        <!-- Điểm dừng & Hàng hóa (Stops and items) -->
+        <div class="ptl-card">
+            <h2 class="h6 fw-bold text-dark mb-3">Điểm dừng &amp; Hàng hóa</h2>
             @if (!string.IsNullOrWhiteSpace(s.CargoImageUrl))
             {
-                <img src="@s.CargoImageUrl" alt="Ảnh hàng hóa" class="img-fluid rounded border mb-3" style="max-height:240px;" />
+                <img src="@s.CargoImageUrl" alt="Ảnh hàng hóa" class="img-fluid rounded border mb-3" style="max-height:220px;" />
             }
 
-            <dl class="row small mb-0">
-                <dt class="col-sm-4 text-secondary">Tên hàng</dt>
-                <dd class="col-sm-8 fw-semibold">@s.CargoName</dd>
+            <div class="ptl-stop-row">
+                <span class="ptl-stop-dot is-pickup">A</span>
+                <div class="flex-grow-1 min-w-0">
+                    <div class="d-flex flex-wrap justify-content-between gap-1">
+                        <strong class="small text-dark">Điểm lấy hàng • @s.PickupProvince</strong>
+                        <span class="small text-secondary">@s.PickupTime.ToString("dd/MM/yyyy HH:mm")</span>
+                    </div>
+                    <div class="small text-secondary">@s.PickupAddress</div>
+                </div>
+            </div>
 
-                <dt class="col-sm-4 text-secondary">Loại hàng</dt>
-                <dd class="col-sm-8">@s.CargoType</dd>
+            <div class="ptl-cargo-box">
+                <strong>@s.CargoName</strong> (@s.CargoType)
+                • @s.WeightTons.ToString("0.##") tấn
+                @(s.Quantity.HasValue ? $"• {s.Quantity} {s.QuantityUnit}" : "")
+                @(s.VolumeM3.HasValue ? $"• {s.VolumeM3:0.##} m³" : "")
+            </div>
 
-                <dt class="col-sm-4 text-secondary">Khối lượng / SL</dt>
-                <dd class="col-sm-8">
-                    @s.WeightTons.ToString("0.##") tấn
-                    @(s.Quantity.HasValue ? $"• {s.Quantity} {s.QuantityUnit}" : "")
-                    @(s.VolumeM3.HasValue ? $"• {s.VolumeM3:0.##} m³" : "")
-                </dd>
-
-                @if (!string.IsNullOrWhiteSpace(s.Description))
-                {
-                    <dt class="col-sm-4 text-secondary">Mô tả hàng</dt>
-                    <dd class="col-sm-8">@s.Description</dd>
-                }
-
-                <dt class="col-sm-4 text-secondary">Điểm bốc hàng</dt>
-                <dd class="col-sm-8">@s.PickupAddress, @s.PickupProvince (@s.PickupTime.ToString("dd/MM/yyyy HH:mm"))</dd>
-
-                <dt class="col-sm-4 text-secondary">Điểm giao hàng</dt>
-                <dd class="col-sm-8">@s.DeliveryAddress, @s.DeliveryProvince (Dự kiến: @s.ExpectedDeliveryTime.ToString("dd/MM/yyyy HH:mm"))</dd>
-
-                <dt class="col-sm-4 text-secondary">Yêu cầu phương tiện</dt>
-                <dd class="col-sm-8">
-                    @s.Requirement?.RequiredVehicleType.Name
-                    @(s.Requirement?.RequiredBodyType != null ? $"• Thùng {s.Requirement.RequiredBodyType.Name}" : "")
-                    • Tải trọng ≥ @s.Requirement?.MinPayloadTons.ToString("0.##") tấn
-                    @(s.Requirement?.RequiredContainerSizeFeet.HasValue == true ? $"• Container {s.Requirement.RequiredContainerSizeFeet} feet" : "")
-                </dd>
-
-                @if (!string.IsNullOrWhiteSpace(s.Requirement?.SpecialRequirements))
-                {
-                    <dt class="col-sm-4 text-secondary">Yêu cầu đặc biệt</dt>
-                    <dd class="col-sm-8">@s.Requirement.SpecialRequirements</dd>
-                }
-
-                @if (!string.IsNullOrWhiteSpace(s.Notes))
-                {
-                    <dt class="col-sm-4 text-secondary">Ghi chú chủ hàng</dt>
-                    <dd class="col-sm-8">@s.Notes</dd>
-                }
-            </dl>
+            <div class="ptl-stop-row">
+                <span class="ptl-stop-dot is-drop">B</span>
+                <div class="flex-grow-1 min-w-0">
+                    <div class="d-flex flex-wrap justify-content-between gap-1">
+                        <strong class="small text-dark">Điểm giao hàng • @s.DeliveryProvince</strong>
+                        <span class="small text-secondary">Dự kiến: @s.ExpectedDeliveryTime.ToString("dd/MM/yyyy HH:mm")</span>
+                    </div>
+                    <div class="small text-secondary">@s.DeliveryAddress</div>
+                </div>
+            </div>
         </div>
+
+        <!-- Thông số vận chuyển -->
+        <div class="ptl-card">
+            <h2 class="h6 fw-bold text-dark mb-3">Thông số vận chuyển</h2>
+            <div class="ptl-spec-row">
+                <span class="text-secondary">Quãng đường ước tính</span>
+                <strong class="text-dark">@(s.EstimatedDistanceKm.HasValue ? $"{s.EstimatedDistanceKm:0.#} km" : "--")</strong>
+            </div>
+            <div class="ptl-spec-row">
+                <span class="text-secondary">Thời gian dự kiến</span>
+                <strong class="text-dark">@(s.EstimatedDurationMinutes.HasValue ? $"~{MapHelper.FormatDuration(s.EstimatedDurationMinutes)}" : "--")</strong>
+            </div>
+            <div class="ptl-spec-row">
+                <span class="text-secondary">Giá cước đề xuất</span>
+                <strong class="text-primary">@s.OfferedPrice.ToString("N0") VNĐ</strong>
+            </div>
+            <div class="ptl-spec-row">
+                <span class="text-secondary">Yêu cầu phương tiện</span>
+                <strong class="text-dark">
+                    @s.Requirement?.RequiredVehicleType.Name
+                    @(s.Requirement?.RequiredBodyType != null ? $"• {s.Requirement.RequiredBodyType.Name}" : "")
+                    (≥ @s.Requirement?.MinPayloadTons.ToString("0.##") tấn)
+                    @(s.Requirement?.RequiredContainerSizeFeet.HasValue == true ? $"• Container {s.Requirement.RequiredContainerSizeFeet}ft" : "")
+                </strong>
+            </div>
+            @if (!string.IsNullOrWhiteSpace(s.Description) || !string.IsNullOrWhiteSpace(s.Notes) || !string.IsNullOrWhiteSpace(s.Requirement?.SpecialRequirements))
+            {
+                <div class="ptl-spec-row flex-column align-items-start gap-1">
+                    <span class="text-secondary">Ghi chú &amp; Yêu cầu đặc biệt</span>
+                    <div class="small text-dark">
+                        @string.Join(" • ", new[] { s.Description, s.Requirement?.SpecialRequirements, s.Notes }.Where(x => !string.IsNullOrWhiteSpace(x)))
+                    </div>
+                </div>
+            }
+        </div>
+
+        <partial name="_ShipmentMapCard" model="s" />
     </div>
 
     <div class="col-lg-5">
@@ -146,3 +166,12 @@
         </div>
     </div>
 </div>
+
+@section Styles {
+    <link rel="stylesheet" href="~/lib/leaflet/leaflet.css" />
+}
+
+@section Scripts {
+    <script src="~/lib/leaflet/leaflet.js"></script>
+    <script src="~/js/shipment-map.js" asp-append-version="true"></script>
+}

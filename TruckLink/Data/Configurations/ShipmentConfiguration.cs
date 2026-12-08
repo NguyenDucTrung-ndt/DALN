@@ -15,6 +15,14 @@ public class ShipmentConfiguration : IEntityTypeConfiguration<Shipment>
             t.HasCheckConstraint("CK_Shipments_DeliveryAfterPickup", "[ExpectedDeliveryTime] > [PickupTime]");
             t.HasCheckConstraint("CK_Shipments_Quantity", "[Quantity] IS NULL OR [Quantity] > 0");
             t.HasCheckConstraint("CK_Shipments_VolumeM3", "[VolumeM3] IS NULL OR [VolumeM3] > 0");
+            t.HasCheckConstraint("CK_Shipments_PickupLat", "[PickupLatitude] IS NULL OR ([PickupLatitude] >= -90 AND [PickupLatitude] <= 90)");
+            t.HasCheckConstraint("CK_Shipments_PickupLng", "[PickupLongitude] IS NULL OR ([PickupLongitude] >= -180 AND [PickupLongitude] <= 180)");
+            t.HasCheckConstraint("CK_Shipments_DeliveryLat", "[DeliveryLatitude] IS NULL OR ([DeliveryLatitude] >= -90 AND [DeliveryLatitude] <= 90)");
+            t.HasCheckConstraint("CK_Shipments_DeliveryLng", "[DeliveryLongitude] IS NULL OR ([DeliveryLongitude] >= -180 AND [DeliveryLongitude] <= 180)");
+            t.HasCheckConstraint("CK_Shipments_PickupCoordsPair", "([PickupLatitude] IS NULL AND [PickupLongitude] IS NULL) OR ([PickupLatitude] IS NOT NULL AND [PickupLongitude] IS NOT NULL)");
+            t.HasCheckConstraint("CK_Shipments_DeliveryCoordsPair", "([DeliveryLatitude] IS NULL AND [DeliveryLongitude] IS NULL) OR ([DeliveryLatitude] IS NOT NULL AND [DeliveryLongitude] IS NOT NULL)");
+            t.HasCheckConstraint("CK_Shipments_EstimatedDistanceKm", "[EstimatedDistanceKm] IS NULL OR [EstimatedDistanceKm] >= 0");
+            t.HasCheckConstraint("CK_Shipments_EstimatedDurationMinutes", "[EstimatedDurationMinutes] IS NULL OR [EstimatedDurationMinutes] >= 0");
         });
 
         builder.HasIndex(s => s.ShipmentCode).IsUnique();
@@ -34,8 +42,13 @@ public class ShipmentConfiguration : IEntityTypeConfiguration<Shipment>
         builder.Property(s => s.CargoImageUrl).HasMaxLength(500);
         builder.Property(s => s.PickupProvince).IsRequired().HasMaxLength(100);
         builder.Property(s => s.PickupAddress).IsRequired().HasMaxLength(300);
+        builder.Property(s => s.PickupLatitude).HasPrecision(9, 6);
+        builder.Property(s => s.PickupLongitude).HasPrecision(9, 6);
         builder.Property(s => s.DeliveryProvince).IsRequired().HasMaxLength(100);
         builder.Property(s => s.DeliveryAddress).IsRequired().HasMaxLength(300);
+        builder.Property(s => s.DeliveryLatitude).HasPrecision(9, 6);
+        builder.Property(s => s.DeliveryLongitude).HasPrecision(9, 6);
+        builder.Property(s => s.EstimatedDistanceKm).HasPrecision(8, 1);
         builder.Property(s => s.OfferedPrice).HasPrecision(14, 2);
         builder.Property(s => s.Notes).HasMaxLength(1000);
         builder.Property(s => s.CancellationReason).HasMaxLength(500);

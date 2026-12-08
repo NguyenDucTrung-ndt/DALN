@@ -873,6 +873,14 @@ namespace TruckLink.Data.Migrations
                         .HasMaxLength(300)
                         .HasColumnType("nvarchar(300)");
 
+                    b.Property<decimal?>("DeliveryLatitude")
+                        .HasPrecision(9, 6)
+                        .HasColumnType("decimal(9,6)");
+
+                    b.Property<decimal?>("DeliveryLongitude")
+                        .HasPrecision(9, 6)
+                        .HasColumnType("decimal(9,6)");
+
                     b.Property<string>("DeliveryProvince")
                         .IsRequired()
                         .HasMaxLength(100)
@@ -881,6 +889,13 @@ namespace TruckLink.Data.Migrations
                     b.Property<string>("Description")
                         .HasMaxLength(2000)
                         .HasColumnType("nvarchar(2000)");
+
+                    b.Property<decimal?>("EstimatedDistanceKm")
+                        .HasPrecision(8, 1)
+                        .HasColumnType("decimal(8,1)");
+
+                    b.Property<int?>("EstimatedDurationMinutes")
+                        .HasColumnType("int");
 
                     b.Property<DateTime>("ExpectedDeliveryTime")
                         .HasColumnType("datetime2");
@@ -897,6 +912,14 @@ namespace TruckLink.Data.Migrations
                         .IsRequired()
                         .HasMaxLength(300)
                         .HasColumnType("nvarchar(300)");
+
+                    b.Property<decimal?>("PickupLatitude")
+                        .HasPrecision(9, 6)
+                        .HasColumnType("decimal(9,6)");
+
+                    b.Property<decimal?>("PickupLongitude")
+                        .HasPrecision(9, 6)
+                        .HasColumnType("decimal(9,6)");
 
                     b.Property<string>("PickupProvince")
                         .IsRequired()
@@ -964,7 +987,23 @@ namespace TruckLink.Data.Migrations
                         {
                             t.HasCheckConstraint("CK_Shipments_DeliveryAfterPickup", "[ExpectedDeliveryTime] > [PickupTime]");
 
+                            t.HasCheckConstraint("CK_Shipments_DeliveryCoordsPair", "([DeliveryLatitude] IS NULL AND [DeliveryLongitude] IS NULL) OR ([DeliveryLatitude] IS NOT NULL AND [DeliveryLongitude] IS NOT NULL)");
+
+                            t.HasCheckConstraint("CK_Shipments_DeliveryLat", "[DeliveryLatitude] IS NULL OR ([DeliveryLatitude] >= -90 AND [DeliveryLatitude] <= 90)");
+
+                            t.HasCheckConstraint("CK_Shipments_DeliveryLng", "[DeliveryLongitude] IS NULL OR ([DeliveryLongitude] >= -180 AND [DeliveryLongitude] <= 180)");
+
+                            t.HasCheckConstraint("CK_Shipments_EstimatedDistanceKm", "[EstimatedDistanceKm] IS NULL OR [EstimatedDistanceKm] >= 0");
+
+                            t.HasCheckConstraint("CK_Shipments_EstimatedDurationMinutes", "[EstimatedDurationMinutes] IS NULL OR [EstimatedDurationMinutes] >= 0");
+
                             t.HasCheckConstraint("CK_Shipments_OfferedPrice", "[OfferedPrice] > 0");
+
+                            t.HasCheckConstraint("CK_Shipments_PickupCoordsPair", "([PickupLatitude] IS NULL AND [PickupLongitude] IS NULL) OR ([PickupLatitude] IS NOT NULL AND [PickupLongitude] IS NOT NULL)");
+
+                            t.HasCheckConstraint("CK_Shipments_PickupLat", "[PickupLatitude] IS NULL OR ([PickupLatitude] >= -90 AND [PickupLatitude] <= 90)");
+
+                            t.HasCheckConstraint("CK_Shipments_PickupLng", "[PickupLongitude] IS NULL OR ([PickupLongitude] >= -180 AND [PickupLongitude] <= 180)");
 
                             t.HasCheckConstraint("CK_Shipments_Quantity", "[Quantity] IS NULL OR [Quantity] > 0");
 

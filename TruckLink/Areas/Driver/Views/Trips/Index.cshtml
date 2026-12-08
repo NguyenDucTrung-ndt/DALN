@@ -1,67 +1,88 @@
-@model IReadOnlyList<Booking>
-@using TruckLink.Helpers
+@model DriverTripsPortalViewModel
 @{
     ViewData["Title"] = "Chuyến hàng của tôi";
 }
 
-<div class="d-flex justify-content-between align-items-center mb-4">
-    <div>
-        <h1 class="h4 fw-bold text-dark mb-1">Lịch sử nhận chuyến &amp; Chuyến đang chạy</h1>
-        <p class="text-secondary small mb-0">Theo dõi các chuyến bạn đã nhận (FCFS) và cập nhật tiến độ vận chuyển.</p>
-    </div>
-    <a class="btn btn-tl-primary btn-sm" asp-area="Driver" asp-controller="Marketplace" asp-action="Index">Tìm chuyến mới</a>
-</div>
+@section Styles {
+    <link rel="stylesheet" href="~/lib/leaflet/leaflet.css" />
+}
 
-@if (Model.Count == 0)
+@if (Model.Bookings.Count == 0)
 {
-    <div class="tl-card p-5 text-center">
-        <h2 class="h5 fw-bold text-dark mb-2">Bạn chưa nhận chuyến hàng nào</h2>
+    <div class="ptl-card p-5 text-center">
+        <h1 class="h5 fw-bold text-dark mb-2">Chưa có chuyến hàng nào phù hợp bộ lọc</h1>
         <p class="text-secondary small mb-3">Truy cập Marketplace để tìm chuyến phù hợp với phương tiện đã xác minh của bạn.</p>
-        <a class="btn btn-tl-primary btn-sm" asp-area="Driver" asp-controller="Marketplace" asp-action="Index">Mở Marketplace</a>
+        <a class="ptl-cta-yellow" asp-area="Driver" asp-controller="Marketplace" asp-action="Index">Mở Marketplace</a>
     </div>
 }
 else
 {
-    <div class="tl-card p-3">
-        <div class="table-responsive">
-            <table class="table align-middle mb-0">
-                <thead class="table-light small">
-                    <tr>
-                        <th>Mã chuyến</th>
-                        <th>Tuyến đường</th>
-                        <th>Xe thực hiện</th>
-                        <th>Giá chốt</th>
-                        <th>Thời gian nhận</th>
-                        <th>Trạng thái chuyến</th>
-                        <th>Booking</th>
-                        <th></th>
-                    </tr>
-                </thead>
-                <tbody class="small">
-                    @foreach (var b in Model)
+    <div class="ptl-split">
+        <!-- Cột danh sách chuyến bên trái (giống My transports) -->
+        <section class="ptl-list-pane" aria-label="Danh sách chuyến đã nhận">
+            <div class="ptl-list-header">
+                <span>Chuyến của tôi</span>
+                <span class="ptl-pill ptl-pill-slate">@Model.Bookings.Count</span>
+            </div>
+
+            <div>
+                @foreach (var b in Model.Bookings)
+                {
+                    var isSelected = Model.SelectedShipment?.Id == b.ShipmentId;
+                    var (_, sLabel) = ShipmentStatusHelper.GetBadge(b.Shipment.Status);
+                    var pillCss = b.Shipment.Status switch
                     {
-                        var (sBadge, sLabel) = ShipmentStatusHelper.GetBadge(b.Shipment.Status);
-                        var bStatus = b.Status switch
-                        {
-                            BookingStatus.Active => "Đang hiệu lực",
-                            BookingStatus.Completed => "Hoàn thành",
-                            _ => "Đã hủy"
-                        };
-                        <tr>
-                            <td class="fw-semibold">@b.Shipment.ShipmentCode</td>
-                            <td>@b.Shipment.PickupProvince → @b.Shipment.DeliveryProvince</td>
-                            <td>@b.Vehicle.LicensePlate (@b.Vehicle.VehicleType.Name)</td>
-                            <td class="fw-bold text-primary">@b.AcceptedPrice.ToString("N0") đ</td>
-                            <td>@b.BookedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</td>
-                            <td><span class="badge @sBadge">@sLabel</span></td>
-                            <td>@bStatus</td>
-                            <td class="text-end">
-                                <a class="btn btn-sm btn-outline-primary" asp-action="Details" asp-route-id="@b.ShipmentId">Chi tiết</a>
-                            </td>
-                        </tr>
-                    }
-                </tbody>
-            </table>
-        </div>
+                        ShipmentStatus.Completed or ShipmentStatus.InTransit => "ptl-pill-green",
+                        ShipmentStatus.Delivered or ShipmentStatus.GoingToPickup or ShipmentStatus.PickedUp => "ptl-pill-teal",
+                        ShipmentStatus.Disputed or ShipmentStatus.Cancelled => "ptl-pill-red",
+                        ShipmentStatus.Assigned => "ptl-pill-blue",
+                        _ => "ptl-pill-amber"
+                    };
+                    <a class="ptl-order-card @(isSelected ? "is-active" : "")"
+                       asp-action="Index"
+                       asp-route-filter="@Model.ActiveFilter"
+                       asp-route-selectedId="@b.ShipmentId">
+                        <div class="d-flex justify-content-between align-items-center gap-2 mb-1">
+                            <span class="ptl-order-code">@b.Shipment.ShipmentCode</span>
+                            <span class="ptl-pill @pillCss">@sLabel</span>
+                        </div>
+
+                        <div class="d-flex justify-content-between align-items-center gap-2 small mb-2">
+                            <span class="ptl-pill ptl-pill-slate text-truncate" style="max-width: 165px;">
+                                @(b.Shipment.Shipper?.CompanyName ?? b.Shipment.Shipper?.User?.FullName ?? b.Vehicle.LicensePlate)
+                            </span>
+                            <span class="text-secondary" style="font-size: 0.72rem;">@b.BookedAt.ToLocalTime().ToString("dd/MM HH:mm")</span>
+                        </div>
+
+                        <div class="ptl-mini-timeline">
+                            <div class="ptl-mini-stop">
+                                <span class="text-truncate">@b.Shipment.PickupTime.ToString("dd/MM") • @b.Shipment.PickupProvince</span>
+                            </div>
+                            <div class="ptl-mini-stop is-drop">
+                                <span class="text-truncate">@b.Shipment.ExpectedDeliveryTime.ToString("dd/MM") • @b.Shipment.DeliveryProvince</span>
+                            </div>
+                        </div>
+
+                        <div class="d-flex justify-content-between align-items-center mt-2 pt-1 small">
+                            <span class="text-secondary">@b.Vehicle.LicensePlate</span>
+                            <strong class="text-dark">@b.AcceptedPrice.ToString("N0") đ</strong>
+                        </div>
+                    </a>
+                }
+            </div>
+        </section>
+
+        <!-- Cột chi tiết chuyến bên phải -->
+        <section class="ptl-detail-pane" aria-label="Chi tiết chuyến đang chọn">
+            @if (Model.SelectedShipment != null)
+            {
+                <partial name="_DriverTripDetailPanel" model="Model.SelectedShipment" />
+            }
+        </section>
     </div>
+}
+
+@section Scripts {
+    <script src="~/lib/leaflet/leaflet.js"></script>
+    <script src="~/js/shipment-map.js" asp-append-version="true"></script>
 }

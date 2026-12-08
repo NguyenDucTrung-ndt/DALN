@@ -38,6 +38,8 @@
                 <dd class="col-sm-8 fw-bold text-primary">@Model.OfferedPrice.ToString("N0") VNĐ</dd>
             </dl>
         </div>
+
+        <partial name="_ShipmentMapCard" model="Model" />
     </div>
     <div class="col-lg-6">
         <div class="tl-card p-4">
@@ -82,4 +84,13 @@
             </div>
         </div>
     </div>
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/lib/leaflet/leaflet.css" />
+}
+
+@section Scripts {
+    <script src="~/lib/leaflet/leaflet.js"></script>
+    <script src="~/js/shipment-map.js" asp-append-version="true"></script>
 }

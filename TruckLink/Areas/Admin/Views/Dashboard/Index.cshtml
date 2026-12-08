@@ -1,92 +1,343 @@
 @model AdminDashboardViewModel
 @using System.Text.Json
 @{
-    ViewData["Title"] = "Dashboard Quản trị Hệ thống";
+    ViewData["Title"] = "Tổng quan điều hành";
     var dailyLabelsJson = JsonSerializer.Serialize(Model.DailyLabels);
-    var dailyCountsJson = JsonSerializer.Serialize(Model.DailyShipmentCounts);
+    var dailyCompletedJson = JsonSerializer.Serialize(Model.DailyCompletedCounts);
+    var dailyOpenOrIssueJson = JsonSerializer.Serialize(Model.DailyOpenOrIssueCounts);
     var statusLabelsJson = JsonSerializer.Serialize(Model.StatusLabels);
     var statusCountsJson = JsonSerializer.Serialize(Model.StatusCounts);
+    var mapMarkersJson = JsonSerializer.Serialize(Model.MapMarkers);
+    var avgDurationText = MapHelper.FormatDuration(Model.AverageDeliveryMinutes);
 }
 
-<!-- 8 KPI + Khiếu nại -->
-<div class="row g-3 mb-4">
-    <div class="col-6 col-md-3">
-        <div class="tl-kpi-card">
-            <div class="tl-kpi-label mb-1">Tổng tài xế</div>
-            <div class="tl-kpi-value">@Model.TotalDrivers</div>
+@section Styles {
+    <link rel="stylesheet" href="~/lib/leaflet/leaflet.css" />
+}
+
+<!-- Hàng 1: Tổng quan vận hành (4 cột KPI chuẩn xác từ SQL Server) -->
+<div class="adm-card mb-3">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <h2 class="adm-card-title">Tổng quan vận hành</h2>
+        <div class="small text-secondary">
+            Cập nhật lúc: <strong>Hôm nay, @DateTime.Now.ToString("HH:mm")</strong>
         </div>
     </div>
-    <div class="col-6 col-md-3">
-        <div class="tl-kpi-card">
-            <div class="tl-kpi-label mb-1">Tổng chủ hàng</div>
-            <div class="tl-kpi-value">@Model.TotalShippers</div>
+
+    <div class="adm-overview-grid">
+        <div class="adm-overview-item">
+            <div class="adm-kpi-head">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z" /><path d="m3.3 7 8.7 5 8.7-5" /><path d="M12 22V12" /></svg>
+                <span>Tổng chuyến hàng</span>
+            </div>
+            <div class="d-flex align-items-center justify-content-between gap-2 mb-1">
+                <div class="adm-kpi-num">@Model.TotalShipments</div>
+                <span class="adm-pill adm-pill-green">+@Model.TodayShipments hôm nay</span>
+            </div>
+            <div class="adm-kpi-sub">Đang tìm tài xế: <strong>@Model.OpenShipments</strong> chuyến</div>
         </div>
-    </div>
-    <div class="col-6 col-md-3">
-        <div class="tl-kpi-card">
-            <div class="tl-kpi-label mb-1">Tổng phương tiện</div>
-            <div class="tl-kpi-value">@Model.TotalVehicles</div>
+
+        <div class="adm-overview-item">
+            <div class="adm-kpi-head">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2" /><path d="M15 18H9" /><path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14" /><circle cx="17" cy="18" r="2" /><circle cx="7" cy="18" r="2" /></svg>
+                <span>Phương tiện hoạt động</span>
+            </div>
+            <div class="d-flex align-items-center justify-content-between gap-2 mb-1">
+                <div class="adm-kpi-num">@Model.VerifiedVehicles <span class="fs-6 fw-medium text-secondary">/ @Model.TotalVehicles</span></div>
+                <span class="adm-pill adm-pill-green">@Model.ActiveDrivers tài xế duyệt</span>
+            </div>
+            <div class="adm-kpi-sub">Đang vận chuyển: <strong>@Model.InTransitShipments</strong> chuyến</div>
         </div>
-    </div>
-    <div class="col-6 col-md-3">
-        <div class="tl-kpi-card">
-            <div class="tl-kpi-label mb-1">Tổng chuyến hàng</div>
-            <div class="tl-kpi-value">@Model.TotalShipments</div>
+
+        <div class="adm-overview-item">
+            <div class="adm-kpi-head">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10" /><polyline points="12 6 12 12 16 14" /></svg>
+                <span>Thời gian giao TB</span>
+            </div>
+            <div class="d-flex align-items-center justify-content-between gap-2 mb-1">
+                <div class="adm-kpi-num">@(string.IsNullOrEmpty(avgDurationText) ? "--" : avgDurationText)</div>
+                <span class="adm-pill adm-pill-teal">@(Model.AverageDistanceKm > 0 ? $"TB {Model.AverageDistanceKm:0.#} km" : "Chưa có km")</span>
+            </div>
+            <div class="adm-kpi-sub">Trung bình quãng đường định tuyến</div>
         </div>
-    </div>
-    <div class="col-6 col-md-3">
-        <div class="tl-kpi-card">
-            <div class="tl-kpi-label mb-1">Đang tìm tài xế</div>
-            <div class="tl-kpi-value text-primary">@Model.OpenShipments</div>
-        </div>
-    </div>
-    <div class="col-6 col-md-3">
-        <div class="tl-kpi-card">
-            <div class="tl-kpi-label mb-1">Đang vận chuyển</div>
-            <div class="tl-kpi-value text-info">@Model.InTransitShipments</div>
-        </div>
-    </div>
-    <div class="col-6 col-md-3">
-        <div class="tl-kpi-card">
-            <div class="tl-kpi-label mb-1">Chuyến hoàn thành</div>
-            <div class="tl-kpi-value text-success">@Model.CompletedShipments</div>
-        </div>
-    </div>
-    <div class="col-6 col-md-3">
-        <div class="tl-kpi-card">
-            <div class="tl-kpi-label mb-1">Chờ xác minh (TK + Xe)</div>
-            <div class="tl-kpi-value text-warning">@Model.PendingVerifications</div>
-            <div class="small text-secondary mt-1">Khiếu nại mở: <strong>@Model.OpenComplaints</strong></div>
+
+        <div class="adm-overview-item">
+            <div class="adm-kpi-head">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" /><polyline points="22 4 12 14.01 9 11.01" /></svg>
+                <span>Tỉ lệ hoàn thành</span>
+            </div>
+            <div class="d-flex align-items-center justify-content-between gap-2 mb-1">
+                <div class="adm-kpi-num">@Model.CompletionRatePercent.ToString("0.0")%</div>
+                @if (Model.OpenComplaints > 0)
+                {
+                    <span class="adm-pill adm-pill-red">@Model.OpenComplaints khiếu nại mở</span>
+                }
+                else
+                {
+                    <span class="adm-pill adm-pill-green">0 khiếu nại</span>
+                }
+            </div>
+            <div class="adm-kpi-sub">Chờ xác minh: <strong>@Model.PendingVerifications</strong> (TK + Xe)</div>
         </div>
     </div>
 </div>
 
-<!-- Biểu đồ thống kê theo thời gian & trạng thái -->
-<div class="row g-4 mb-4">
-    <div class="col-lg-8">
-        <div class="tl-card p-4 h-100">
-            <h2 class="h5 fw-bold text-dark mb-3">Chuyến hàng đăng mới (14 ngày gần nhất)</h2>
-            <div style="position: relative; height: 260px;">
+<!-- Hàng 2: Biểu đồ hiệu suất & Bản đồ giám sát lộ trình -->
+<div class="row g-3 mb-3">
+    <div class="col-xl-5">
+        <div class="adm-card h-100 d-flex flex-column">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                <h2 class="adm-card-title">Hiệu suất vận chuyển</h2>
+                <div class="adm-period-switch" aria-label="Chọn khoảng thời gian">
+                    <a class="adm-period-btn @(Model.SelectedDays == 7 ? "active" : "")" asp-action="Index" asp-route-days="7">7 ngày</a>
+                    <a class="adm-period-btn @(Model.SelectedDays == 14 ? "active" : "")" asp-action="Index" asp-route-days="14">14 ngày</a>
+                    <a class="adm-period-btn @(Model.SelectedDays == 30 ? "active" : "")" asp-action="Index" asp-route-days="30">30 ngày</a>
+                </div>
+            </div>
+
+            <div class="adm-legend-bar mb-3">
+                <div class="adm-legend-item">
+                    <span class="adm-dot" style="background-color:#16a34a;"></span>
+                    <span>Đã nhận / Hoàn thành</span>
+                </div>
+                <div class="adm-legend-item">
+                    <span class="adm-dot" style="background-color:#0d9488;"></span>
+                    <span>Đang tìm / Sự cố</span>
+                </div>
+            </div>
+
+            <div class="adm-chart-box flex-grow-1">
                 <canvas id="dailyShipmentsChart"></canvas>
             </div>
         </div>
     </div>
-    <div class="col-lg-4">
-        <div class="tl-card p-4 h-100">
-            <h2 class="h5 fw-bold text-dark mb-3">Phân bố trạng thái chuyến</h2>
-            <div style="position: relative; height: 260px;">
-                <canvas id="statusDistributionChart"></canvas>
+
+    <div class="col-xl-7">
+        <div class="adm-card h-100 d-flex flex-column">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                <h2 class="adm-card-title">Bản đồ giám sát lộ trình</h2>
+                <div class="input-group input-group-sm" style="max-width: 260px;">
+                    <input id="admMapSearchInput" type="text" class="form-control" placeholder="Tìm mã chuyến, tỉnh, biển số..." />
+                </div>
+            </div>
+
+            <div class="adm-map-wrap flex-grow-1">
+                <div id="adminFleetMap" class="adm-fleet-map"></div>
+            </div>
+
+            <div class="adm-map-legend">
+                <div class="adm-map-legend-item">
+                    <span class="adm-dot" style="background-color:#16a34a;"></span>
+                    <span>Đang vận chuyển</span>
+                </div>
+                <div class="adm-map-legend-item">
+                    <span class="adm-dot" style="background-color:#0d9488;"></span>
+                    <span>Đang lấy hàng</span>
+                </div>
+                <div class="adm-map-legend-item">
+                    <span class="adm-dot" style="background-color:#f59e0b;"></span>
+                    <span>Chờ tài xế</span>
+                </div>
+                <div class="adm-map-legend-item">
+                    <span class="adm-dot" style="background-color:#2563eb;"></span>
+                    <span>Hoàn thành</span>
+                </div>
             </div>
         </div>
     </div>
 </div>
 
-<!-- Danh sách chờ duyệt nhanh -->
-<div class="row g-4">
-    <div class="col-lg-6">
-        <div class="tl-card p-4 h-100">
+<!-- Hàng 3: Chuyến hàng đang hoạt động + Tải trọng & Kiểm duyệt + Trạng thái đơn hàng -->
+<div class="row g-3 mb-3">
+    <div class="col-xl-5">
+        <div class="adm-card h-100">
             <div class="d-flex justify-content-between align-items-center mb-3">
-                <h2 class="h5 fw-bold text-dark mb-0">Tài xế chờ xác minh</h2>
+                <h2 class="adm-card-title">Chuyến hàng đang hoạt động</h2>
+                <a class="small fw-semibold text-decoration-none" asp-controller="Shipments" asp-action="Index">Xem tất cả</a>
+            </div>
+
+            @if (Model.ActiveShipments.Count == 0)
+            {
+                <p class="small text-secondary mb-0">Chưa có chuyến hàng nào trong hệ thống.</p>
+            }
+            else
+            {
+                <div class="d-grid gap-2">
+                    @foreach (var s in Model.ActiveShipments)
+                    {
+                        var progress = s.Status switch
+                        {
+                            ShipmentStatus.Open => 14,
+                            ShipmentStatus.Assigned => 28,
+                            ShipmentStatus.GoingToPickup => 45,
+                            ShipmentStatus.PickedUp => 62,
+                            ShipmentStatus.InTransit => 78,
+                            ShipmentStatus.Delivered => 92,
+                            ShipmentStatus.Completed => 100,
+                            ShipmentStatus.Disputed => 55,
+                            _ => 15
+                        };
+                        var pillClass = s.Status switch
+                        {
+                            ShipmentStatus.Completed or ShipmentStatus.InTransit => "adm-pill-green",
+                            ShipmentStatus.Delivered or ShipmentStatus.GoingToPickup or ShipmentStatus.PickedUp => "adm-pill-teal",
+                            ShipmentStatus.Disputed => "adm-pill-red",
+                            _ => "adm-pill-amber"
+                        };
+                        var (_, stLabel) = ShipmentStatusHelper.GetBadge(s.Status);
+                        <div class="adm-ship-item">
+                            <div class="d-flex justify-content-between align-items-center gap-2 mb-2 min-w-0">
+                                <div class="small fw-bold text-dark text-truncate min-w-0">
+                                    @if (!string.IsNullOrWhiteSpace(s.AssignedVehicle?.LicensePlate))
+                                    {
+                                        @s.AssignedVehicle.LicensePlate <span class="fw-normal text-secondary">• @s.ShipmentCode</span>
+                                    }
+                                    else
+                                    {
+                                        @s.ShipmentCode <span class="fw-normal text-secondary">• Chờ xe</span>
+                                    }
+                                </div>
+                                <span class="adm-pill @pillClass flex-shrink-0">@stLabel</span>
+                            </div>
+
+                            <div class="adm-ship-route-row">
+                                <span class="text-secondary flex-shrink-0" aria-hidden="true">
+                                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2" /><path d="M15 18H9" /><path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14" /><circle cx="17" cy="18" r="2" /><circle cx="7" cy="18" r="2" /></svg>
+                                </span>
+                                <div class="adm-ship-endpoint text-start">
+                                    <div class="small fw-bold text-dark text-truncate">@s.PickupProvince</div>
+                                    <div class="text-secondary text-truncate" style="font-size: 0.7rem;">@(s.EstimatedDistanceKm.HasValue ? $"{s.EstimatedDistanceKm:0.#} km" : $"{s.WeightTons:0.#} tấn")</div>
+                                </div>
+                                <div class="adm-route-bar">
+                                    <div class="adm-route-track">
+                                        <div class="adm-route-fill" style="width: @progress%;">
+                                            <a class="adm-route-knob text-decoration-none" asp-controller="Shipments" asp-action="Details" asp-route-id="@s.Id" title="Xem chi tiết @s.ShipmentCode" aria-label="Xem chi tiết @s.ShipmentCode">
+                                                <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polygon points="6 4 20 12 6 20 6 4" /></svg>
+                                            </a>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="adm-ship-endpoint text-end">
+                                    <div class="small fw-bold text-dark text-truncate">@s.DeliveryProvince</div>
+                                    <div class="text-secondary text-truncate" style="font-size: 0.7rem;">@s.OfferedPrice.ToString("N0") đ</div>
+                                </div>
+                            </div>
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+    </div>
+
+    <div class="col-xl-4">
+        <div class="adm-card h-100">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h2 class="adm-card-title">Tải trọng &amp; Kiểm duyệt</h2>
+                <a class="small fw-semibold text-decoration-none" asp-controller="Drivers" asp-action="Index">Chi tiết</a>
+            </div>
+
+            <div class="adm-mini-grid">
+                <a class="adm-mini-box" asp-controller="Drivers" asp-action="Index">
+                    <div>
+                        <div class="fs-4 fw-bold text-dark">@Model.PendingDriversCount.ToString("00")</div>
+                        <div class="small text-secondary">Tài xế chờ duyệt</div>
+                    </div>
+                    <div class="adm-mini-bars">
+                        <div class="adm-mini-bar is-amber" style="height: 55%;"></div>
+                        <div class="adm-mini-bar is-amber" style="height: 85%;"></div>
+                        <div class="adm-mini-bar is-amber" style="height: 45%;"></div>
+                        <div class="adm-mini-bar is-amber" style="height: 70%;"></div>
+                    </div>
+                </a>
+
+                <a class="adm-mini-box" asp-controller="Vehicles" asp-action="Index">
+                    <div>
+                        <div class="fs-4 fw-bold text-dark">@Model.PendingVehiclesCount.ToString("00")</div>
+                        <div class="small text-secondary">Xe chờ duyệt</div>
+                    </div>
+                    <div class="adm-mini-bars">
+                        <div class="adm-mini-bar is-amber" style="height: 40%;"></div>
+                        <div class="adm-mini-bar is-amber" style="height: 75%;"></div>
+                        <div class="adm-mini-bar is-amber" style="height: 92%;"></div>
+                        <div class="adm-mini-bar is-amber" style="height: 60%;"></div>
+                    </div>
+                </a>
+
+                <div class="adm-mini-box">
+                    <div>
+                        <div class="fs-5 fw-bold text-dark">@Model.TotalWeightTons.ToString("0.#") tấn</div>
+                        <div class="small text-secondary">Tổng khối lượng</div>
+                    </div>
+                    <div class="adm-mini-bars">
+                        <div class="adm-mini-bar" style="height: 65%;"></div>
+                        <div class="adm-mini-bar" style="height: 88%;"></div>
+                        <div class="adm-mini-bar" style="height: 72%;"></div>
+                        <div class="adm-mini-bar" style="height: 95%;"></div>
+                    </div>
+                </div>
+
+                <div class="adm-mini-box">
+                    <div>
+                        <div class="fs-5 fw-bold text-dark">@Model.TotalVolumeM3.ToString("0.#") m³</div>
+                        <div class="small text-secondary">Tổng thể tích</div>
+                    </div>
+                    <div class="adm-mini-bars">
+                        <div class="adm-mini-bar" style="height: 50%;"></div>
+                        <div class="adm-mini-bar" style="height: 68%;"></div>
+                        <div class="adm-mini-bar" style="height: 84%;"></div>
+                        <div class="adm-mini-bar" style="height: 76%;"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-xl-3">
+        <div class="adm-card h-100 d-flex flex-column">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+                <h2 class="adm-card-title">Trạng thái đơn hàng</h2>
+                <a class="small fw-semibold text-decoration-none" asp-controller="Shipments" asp-action="Index">Chi tiết</a>
+            </div>
+
+            <div class="adm-donut-wrap my-auto">
+                <canvas id="statusDistributionChart"></canvas>
+                <div class="adm-donut-center">
+                    <div class="fs-3 fw-bold text-dark lh-1">@Model.TotalShipments</div>
+                    <div class="small text-secondary mt-1">Tổng chuyến</div>
+                </div>
+            </div>
+
+            <div class="row g-2 pt-2 border-top small" style="border-color: var(--adm-border) !important;">
+                @if (Model.StatusLabels.Count == 0)
+                {
+                    <div class="col-12 text-secondary text-center">Chưa có dữ liệu trạng thái.</div>
+                }
+                else
+                {
+                    var colors = new[] { "#16a34a", "#0d9488", "#0f172a", "#f59e0b", "#2563eb", "#64748b", "#ef4444" };
+                    for (var i = 0; i < Math.Min(4, Model.StatusLabels.Count); i++)
+                    {
+                        var pct = Model.TotalShipments > 0 ? Math.Round(Model.StatusCounts[i] * 100.0 / Model.TotalShipments, 0) : 0;
+                        <div class="col-6">
+                            <div class="d-flex align-items-center gap-1 text-truncate">
+                                <span class="adm-dot" style="background-color:@colors[i % colors.Length];"></span>
+                                <span class="fw-medium text-dark text-truncate">@Model.StatusLabels[i]</span>
+                            </div>
+                            <div class="text-secondary ps-3" style="font-size: 0.74rem;">@pct% • @Model.StatusCounts[i]</div>
+                        </div>
+                    }
+                }
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Hàng 4: Danh sách chờ duyệt nhanh -->
+<div class="row g-3">
+    <div class="col-lg-6">
+        <div class="adm-card h-100">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h2 class="adm-card-title">Tài xế chờ xác minh</h2>
                 <a class="small fw-semibold text-decoration-none" asp-controller="Drivers" asp-action="Index">Xem tất cả</a>
             </div>
             @if (Model.PendingDrivers.Count == 0)
@@ -98,12 +349,12 @@
                 <div class="list-group list-group-flush small">
                     @foreach (var d in Model.PendingDrivers)
                     {
-                        <div class="list-group-item px-0 d-flex justify-content-between align-items-center">
+                        <div class="list-group-item px-0 d-flex justify-content-between align-items-center bg-transparent">
                             <div>
-                                <div class="fw-semibold">@d.User.FullName</div>
+                                <div class="fw-semibold text-dark">@d.User.FullName</div>
                                 <div class="text-secondary">@d.User.Email • @d.User.PhoneNumber</div>
                             </div>
-                            <a class="btn btn-sm btn-outline-primary" asp-controller="Drivers" asp-action="Details" asp-route-id="@d.Id">Kiểm duyệt</a>
+                            <a class="btn btn-sm btn-tl-outline" asp-controller="Drivers" asp-action="Details" asp-route-id="@d.Id">Kiểm duyệt</a>
                         </div>
                     }
                 </div>
@@ -112,9 +363,9 @@
     </div>
 
     <div class="col-lg-6">
-        <div class="tl-card p-4 h-100">
+        <div class="adm-card h-100">
             <div class="d-flex justify-content-between align-items-center mb-3">
-                <h2 class="h5 fw-bold text-dark mb-0">Phương tiện chờ xác minh</h2>
+                <h2 class="adm-card-title">Phương tiện chờ xác minh</h2>
                 <a class="small fw-semibold text-decoration-none" asp-controller="Vehicles" asp-action="Index">Xem tất cả</a>
             </div>
             @if (Model.PendingVehicles.Count == 0)
@@ -126,12 +377,12 @@
                 <div class="list-group list-group-flush small">
                     @foreach (var v in Model.PendingVehicles)
                     {
-                        <div class="list-group-item px-0 d-flex justify-content-between align-items-center">
+                        <div class="list-group-item px-0 d-flex justify-content-between align-items-center bg-transparent">
                             <div>
-                                <div class="fw-semibold">@v.LicensePlate • @v.VehicleType.Name (@v.BodyType.Name)</div>
+                                <div class="fw-semibold text-dark">@v.LicensePlate • @v.VehicleType.Name (@v.BodyType.Name)</div>
                                 <div class="text-secondary">Chủ xe: @v.Driver.User.FullName</div>
                             </div>
-                            <a class="btn btn-sm btn-outline-primary" asp-controller="Vehicles" asp-action="Details" asp-route-id="@v.Id">Kiểm duyệt</a>
+                            <a class="btn btn-sm btn-tl-outline" asp-controller="Vehicles" asp-action="Details" asp-route-id="@v.Id">Kiểm duyệt</a>
                         </div>
                     }
                 </div>
@@ -142,45 +393,254 @@
 
 @section Scripts {
     <script src="~/lib/chartjs/chart.umd.min.js"></script>
+    <script src="~/lib/leaflet/leaflet.js"></script>
     <script>
         (function () {
-            if (typeof Chart === "undefined") return;
-            var dailyCtx = document.getElementById("dailyShipmentsChart");
-            if (dailyCtx) {
-                new Chart(dailyCtx, {
-                    type: "bar",
-                    data: {
-                        labels: @Html.Raw(dailyLabelsJson),
-                        datasets: [{
-                            label: "Số chuyến đăng",
-                            data: @Html.Raw(dailyCountsJson),
-                            backgroundColor: "#1D5FD6",
-                            borderRadius: 6
-                        }]
-                    },
-                    options: {
-                        responsive: true,
-                        maintainAspectRatio: false,
-                        scales: { y: { beginAtZero: true, ticks: { precision: 0 } } }
-                    }
-                });
+            // 1. Biểu đồ đường Hiệu suất vận chuyển (Chart.js)
+            if (typeof Chart !== "undefined") {
+                var dailyCtx = document.getElementById("dailyShipmentsChart");
+                if (dailyCtx) {
+                    var ctx2d = dailyCtx.getContext("2d");
+                    var greenFill = ctx2d.createLinearGradient(0, 0, 0, 260);
+                    greenFill.addColorStop(0, "rgba(22, 163, 74, 0.16)");
+                    greenFill.addColorStop(1, "rgba(22, 163, 74, 0.0)");
+
+                    new Chart(dailyCtx, {
+                        type: "line",
+                        data: {
+                            labels: @Html.Raw(dailyLabelsJson),
+                            datasets: [
+                                {
+                                    label: "Đã nhận / Hoàn thành",
+                                    data: @Html.Raw(dailyCompletedJson),
+                                    borderColor: "#16a34a",
+                                    backgroundColor: greenFill,
+                                    fill: true,
+                                    tension: 0.35,
+                                    borderWidth: 2.2,
+                                    pointRadius: 3.5,
+                                    pointBackgroundColor: "#ffffff",
+                                    pointBorderColor: "#16a34a",
+                                    pointBorderWidth: 2,
+                                    pointHoverRadius: 6
+                                },
+                                {
+                                    label: "Đang tìm / Sự cố",
+                                    data: @Html.Raw(dailyOpenOrIssueJson),
+                                    borderColor: "#0d9488",
+                                    backgroundColor: "transparent",
+                                    fill: false,
+                                    tension: 0.35,
+                                    borderWidth: 2,
+                                    pointRadius: 3,
+                                    pointBackgroundColor: "#ffffff",
+                                    pointBorderColor: "#0d9488",
+                                    pointBorderWidth: 2,
+                                    pointHoverRadius: 5
+                                }
+                            ]
+                        },
+                        options: {
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            interaction: { mode: "index", intersect: false },
+                            plugins: {
+                                legend: { display: false },
+                                tooltip: {
+                                    backgroundColor: "#ffffff",
+                                    titleColor: "#101828",
+                                    bodyColor: "#344054",
+                                    borderColor: "#eaecf0",
+                                    borderWidth: 1,
+                                    padding: 10
+                                }
+                            },
+                            scales: {
+                                x: {
+                                    grid: { display: false },
+                                    ticks: { color: "#667085", font: { size: 11 } }
+                                },
+                                y: {
+                                    beginAtZero: true,
+                                    border: { display: false },
+                                    grid: { color: "rgba(148, 163, 184, 0.25)", tickBorderDash: [4, 4] },
+                                    ticks: { precision: 0, color: "#667085", font: { size: 11 } }
+                                }
+                            }
+                        }
+                    });
+                }
+
+                // 2. Biểu đồ Donut Trạng thái đơn hàng (con số tổng ở giữa)
+                var statusCtx = document.getElementById("statusDistributionChart");
+                var statusLabels = @Html.Raw(statusLabelsJson);
+                var statusCounts = @Html.Raw(statusCountsJson);
+                if (statusCtx) {
+                    var hasData = Array.isArray(statusLabels) && statusLabels.length > 0;
+                    new Chart(statusCtx, {
+                        type: "doughnut",
+                        data: {
+                            labels: hasData ? statusLabels : ["Chưa có chuyến"],
+                            datasets: [{
+                                data: hasData ? statusCounts : [1],
+                                backgroundColor: hasData
+                                    ? ["#16a34a", "#0d9488", "#0f172a", "#f59e0b", "#2563eb", "#64748b", "#ef4444"]
+                                    : ["#e2e8f0"],
+                                borderWidth: 2,
+                                borderColor: "#ffffff",
+                                borderRadius: 6
+                            }]
+                        },
+                        options: {
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            cutout: "76%",
+                            plugins: {
+                                legend: { display: false },
+                                tooltip: { enabled: hasData }
+                            }
+                        }
+                    });
+                }
             }
 
-            var statusCtx = document.getElementById("statusDistributionChart");
-            var statusLabels = @Html.Raw(statusLabelsJson);
-            var statusCounts = @Html.Raw(statusCountsJson);
-            if (statusCtx && statusLabels.length > 0) {
-                new Chart(statusCtx, {
-                    type: "doughnut",
-                    data: {
-                        labels: statusLabels,
-                        datasets: [{
-                            data: statusCounts,
-                            backgroundColor: ["#1D5FD6", "#0EA5E9", "#F59E0B", "#10B981", "#0B1F3A", "#64748B", "#EF4444"]
-                        }]
-                    },
-                    options: { responsive: true, maintainAspectRatio: false }
-                });
+            // 3. Bản đồ giám sát lộ trình (Leaflet + Esri World Street Map)
+            if (typeof L !== "undefined") {
+                var mapEl = document.getElementById("adminFleetMap");
+                if (mapEl) {
+                    var bounds = L.latLngBounds(L.latLng(-85, -180), L.latLng(85, 180));
+                    var map = L.map(mapEl, {
+                        scrollWheelZoom: false,
+                        minZoom: 4,
+                        worldCopyJump: true,
+                        maxBounds: bounds,
+                        maxBoundsViscosity: 0.8
+                    }).setView([16.0471, 108.2068], 5);
+
+                    var esriLayer = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}", {
+                        maxZoom: 19,
+                        noWrap: true,
+                        attribution: "Tiles &copy; Esri"
+                    });
+
+                    var topoLayer = L.tileLayer("https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png", {
+                        maxZoom: 17,
+                        noWrap: true,
+                        attribution: "&copy; OpenTopoMap"
+                    });
+
+                    esriLayer.addTo(map);
+
+                    var esriLoaded = false;
+                    var esriErrors = 0;
+                    esriLayer.on("tileload", function () { esriLoaded = true; });
+                    esriLayer.on("tileerror", function () {
+                        if (esriLoaded) return;
+                        esriErrors += 1;
+                        if (esriErrors >= 3 && map.hasLayer(esriLayer)) {
+                            map.removeLayer(esriLayer);
+                            if (!map.hasLayer(topoLayer)) {
+                                topoLayer.addTo(map);
+                            }
+                        }
+                    });
+
+                    var rawMarkers = @Html.Raw(mapMarkersJson);
+                    var markerLayer = L.layerGroup().addTo(map);
+                    var routePreviewLayer = L.layerGroup().addTo(map);
+
+                    function getDotClass(group) {
+                        if (group === "in_transit") return "is-in-transit";
+                        if (group === "pickup") return "is-pickup";
+                        if (group === "completed") return "is-completed";
+                        if (group === "disputed") return "is-disputed";
+                        return "is-open";
+                    }
+
+                    function escapeHtml(text) {
+                        return String(text || "")
+                            .replace(/&/g, "&amp;")
+                            .replace(/</g, "&lt;")
+                            .replace(/>/g, "&gt;")
+                            .replace(/"/g, "&quot;");
+                    }
+
+                    function renderFleetMarkers(filterText) {
+                        markerLayer.clearLayers();
+                        routePreviewLayer.clearLayers();
+                        var kw = (filterText || "").trim().toLowerCase();
+                        var points = [];
+
+                        rawMarkers.forEach(function (item) {
+                            var searchable = [
+                                item.ShipmentCode,
+                                item.LicensePlate || "",
+                                item.DriverName || "",
+                                item.PickupProvince,
+                                item.DeliveryProvince
+                            ].join(" ").toLowerCase();
+
+                            if (kw && searchable.indexOf(kw) === -1) {
+                                return;
+                            }
+
+                            var tag = item.LicensePlate || item.ShipmentCode.replace("TL-", "").slice(-6);
+                            var iconHtml =
+                                '<div class="adm-fleet-marker-wrap">' +
+                                '<div class="adm-fleet-tag">' + escapeHtml(tag) + "</div>" +
+                                '<div class="adm-fleet-dot ' + getDotClass(item.StatusGroup) + '">' +
+                                '<svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><polygon points="3 11 22 2 13 21 11 13 3 11"/></svg>' +
+                                "</div></div>";
+
+                            var icon = L.divIcon({
+                                className: "tl-map-divicon",
+                                html: iconHtml,
+                                iconSize: [80, 44],
+                                iconAnchor: [40, 34],
+                                popupAnchor: [0, -34]
+                            });
+
+                            var marker = L.marker([item.Lat, item.Lng], { icon: icon }).addTo(markerLayer);
+                            var popupHtml =
+                                '<div class="small">' +
+                                '<div class="fw-bold mb-1">' + escapeHtml(item.ShipmentCode) + " • " + escapeHtml(item.StatusLabel) + "</div>" +
+                                "<div>" + escapeHtml(item.PickupProvince) + " → " + escapeHtml(item.DeliveryProvince) + "</div>" +
+                                (item.DriverName ? "<div>Tài xế: <strong>" + escapeHtml(item.DriverName) + "</strong></div>" : "") +
+                                (item.DistanceKm ? "<div>Quãng đường: <strong>" + item.DistanceKm + " km</strong></div>" : "") +
+                                '<div class="mt-2"><a class="fw-semibold text-decoration-none" href="/Admin/Shipments/Details/' + item.ShipmentId + '">Xem chi tiết chuyến →</a></div>' +
+                                "</div>";
+
+                            marker.bindPopup(popupHtml);
+                            marker.on("click", function () {
+                                routePreviewLayer.clearLayers();
+                                if (item.DeliveryLat && item.DeliveryLng) {
+                                    L.polyline([[item.Lat, item.Lng], [item.DeliveryLat, item.DeliveryLng]], {
+                                        color: "#16a34a",
+                                        weight: 3,
+                                        dashArray: "6, 6"
+                                    }).addTo(routePreviewLayer);
+                                }
+                            });
+
+                            points.push([item.Lat, item.Lng]);
+                        });
+
+                        if (points.length > 1) {
+                            map.fitBounds(points, { paddingTopLeft: [55, 72], paddingBottomRight: [55, 32], maxZoom: 12 });
+                        } else if (points.length === 1) {
+                            map.setView(points[0], 11);
+                        }
+                    }
+
+                    renderFleetMarkers("");
+
+                    var mapSearch = document.getElementById("admMapSearchInput");
+                    if (mapSearch) {
+                        mapSearch.addEventListener("input", function () {
+                            renderFleetMarkers(mapSearch.value);
+                        });
+                    }
+                }
             }
         })();
     </script>

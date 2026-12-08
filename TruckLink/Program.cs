@@ -58,6 +58,32 @@ builder.Services.AddScoped<IShipmentLifecycleService, ShipmentLifecycleService>(
 builder.Services.AddScoped<IAuditLogService, AuditLogService>();
 
 builder.Services.AddSignalR();
+builder.Services.AddHttpClient("ArcGisGeocode", client =>
+{
+    client.BaseAddress = new Uri("https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/");
+    client.Timeout = TimeSpan.FromSeconds(6);
+    client.DefaultRequestHeaders.UserAgent.ParseAdd("TruckLinkApp/1.0 (+https://github.com/NguyenDucTrung-ndt/DALN)");
+    client.DefaultRequestHeaders.AcceptLanguage.ParseAdd("vi,en;q=0.8");
+});
+builder.Services.AddHttpClient("Nominatim", client =>
+{
+    client.BaseAddress = new Uri("https://nominatim.openstreetmap.org/");
+    client.Timeout = TimeSpan.FromSeconds(6);
+    client.DefaultRequestHeaders.UserAgent.ParseAdd("TruckLinkApp/1.0 (+https://github.com/NguyenDucTrung-ndt/DALN)");
+    client.DefaultRequestHeaders.AcceptLanguage.ParseAdd("vi,en;q=0.8");
+});
+builder.Services.AddHttpClient("OsrmPrimary", client =>
+{
+    client.BaseAddress = new Uri("https://router.project-osrm.org/");
+    client.Timeout = TimeSpan.FromSeconds(8);
+    client.DefaultRequestHeaders.UserAgent.ParseAdd("TruckLinkApp/1.0 (+https://github.com/NguyenDucTrung-ndt/DALN)");
+});
+builder.Services.AddHttpClient("OsrmFallback", client =>
+{
+    client.BaseAddress = new Uri("https://routing.openstreetmap.de/routed-car/");
+    client.Timeout = TimeSpan.FromSeconds(8);
+    client.DefaultRequestHeaders.UserAgent.ParseAdd("TruckLinkApp/1.0 (+https://github.com/NguyenDucTrung-ndt/DALN)");
+});
 builder.Services.AddControllersWithViews();
 
 var app = builder.Build();

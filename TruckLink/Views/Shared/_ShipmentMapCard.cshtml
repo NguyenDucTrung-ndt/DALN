@@ -1,0 +1,84 @@
+@model TruckLink.Models.Entities.Shipment
+@using TruckLink.Helpers
+@{
+    var hasPickup = Model.PickupLatitude.HasValue && Model.PickupLongitude.HasValue;
+    var hasDelivery = Model.DeliveryLatitude.HasValue && Model.DeliveryLongitude.HasValue;
+    var distanceKm = Model.EstimatedDistanceKm.HasValue
+        ? (double?)Model.EstimatedDistanceKm.Value
+        : MapHelper.CalculateDistanceKm(
+            Model.PickupLatitude,
+            Model.PickupLongitude,
+            Model.DeliveryLatitude,
+            Model.DeliveryLongitude);
+    var durationText = MapHelper.FormatDuration(Model.EstimatedDurationMinutes);
+    var isRoadSaved = Model.EstimatedDistanceKm.HasValue && Model.EstimatedDurationMinutes.HasValue;
+
+    var pickupGoogleUrl = MapHelper.GetGoogleMapsDirectionsUrl(
+        Model.PickupLatitude,
+        Model.PickupLongitude,
+        Model.PickupAddress,
+        Model.PickupProvince);
+    var deliveryGoogleUrl = MapHelper.GetGoogleMapsDirectionsUrl(
+        Model.DeliveryLatitude,
+        Model.DeliveryLongitude,
+        Model.DeliveryAddress,
+        Model.DeliveryProvince);
+    var routeGoogleUrl = MapHelper.GetGoogleMapsRouteUrl(Model);
+    var pickupLabel = $"{Model.PickupAddress}, {Model.PickupProvince}";
+    var deliveryLabel = $"{Model.DeliveryAddress}, {Model.DeliveryProvince}";
+}
+
+<div class="tl-card p-4 mb-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <h2 class="h5 fw-bold text-dark mb-0">Bản đồ lộ trình &amp; Chỉ đường</h2>
+        <span class="badge bg-info text-dark @(distanceKm.HasValue ? "" : "d-none")" data-route-summary>
+            @if (distanceKm.HasValue)
+            {
+                @(isRoadSaved ? "Quãng đường thực tế: " : "Khoảng cách ước tính: ~")@($"{distanceKm.Value:0.#} km")@(string.IsNullOrEmpty(durationText) ? "" : $" • ~{durationText}")
+            }
+        </span>
+    </div>
+
+    @if (hasPickup || hasDelivery)
+    {
+        <div class="tl-map-canvas tl-map-canvas-sm mb-3"
+             data-tl-route-map
+             data-pickup-lat="@MapHelper.FormatCoord(Model.PickupLatitude)"
+             data-pickup-lng="@MapHelper.FormatCoord(Model.PickupLongitude)"
+             data-pickup-label="@pickupLabel"
+             data-delivery-lat="@MapHelper.FormatCoord(Model.DeliveryLatitude)"
+             data-delivery-lng="@MapHelper.FormatCoord(Model.DeliveryLongitude)"
+             data-delivery-label="@deliveryLabel"></div>
+
+        <div class="row g-2 small text-secondary mb-3">
+            <div class="col-md-6">
+                <span class="badge bg-primary me-1">A</span>
+                <strong>Điểm lấy hàng:</strong>
+                @(hasPickup ? $"{MapHelper.FormatCoord(Model.PickupLatitude)}, {MapHelper.FormatCoord(Model.PickupLongitude)}" : "Chưa ghim tọa độ")
+            </div>
+            <div class="col-md-6">
+                <span class="badge bg-success me-1">B</span>
+                <strong>Điểm giao hàng:</strong>
+                @(hasDelivery ? $"{MapHelper.FormatCoord(Model.DeliveryLatitude)}, {MapHelper.FormatCoord(Model.DeliveryLongitude)}" : "Chưa ghim tọa độ")
+            </div>
+        </div>
+    }
+    else
+    {
+        <div class="alert alert-light border small text-secondary mb-3">
+            Chuyến hàng này chưa ghim tọa độ GPS cụ thể trên bản đồ. Bạn vẫn có thể mở Google Maps để chỉ đường theo địa chỉ văn bản bên dưới.
+        </div>
+    }
+
+    <div class="d-flex flex-wrap gap-2">
+        <a href="@pickupGoogleUrl" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-primary">
+            Chỉ đường đến điểm lấy hàng (Google Maps)
+        </a>
+        <a href="@deliveryGoogleUrl" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-success">
+            Chỉ đường đến điểm giao hàng (Google Maps)
+        </a>
+        <a href="@routeGoogleUrl" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-tl-outline">
+            Xem toàn tuyến trên Google Maps
+        </a>
+    </div>
+</div>

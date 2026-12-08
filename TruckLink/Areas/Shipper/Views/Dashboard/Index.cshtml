@@ -1,116 +1,97 @@
 @model ShipperDashboardViewModel
-@using TruckLink.Helpers
 @{
-    ViewData["Title"] = "Dashboard Chủ hàng";
-    var (vBadge, vLabel) = Model.VerificationStatus switch
-    {
-        AccountVerificationStatus.Verified => ("bg-success", "Đã xác minh"),
-        AccountVerificationStatus.Rejected => ("bg-danger", "Bị từ chối"),
-        AccountVerificationStatus.Suspended => ("bg-dark", "Đang bị khóa"),
-        _ => ("bg-warning text-dark", "Chờ xác minh")
-    };
+    ViewData["Title"] = "Tổng quan Chủ hàng";
 }
 
-<div class="tl-card p-4 mb-4">
-    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
+<!-- Thẻ Tổng quan vận hành Chủ hàng (4 cột đồng bộ Command Center) -->
+<div class="ptl-card mb-3">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
         <div>
-            <h1 class="h4 fw-bold text-dark mb-1">Xin chào, @Model.DisplayName</h1>
-            <div class="d-flex align-items-center gap-2 small">
-                <span class="badge @vBadge">@vLabel</span>
-                <span class="text-secondary">Quản lý đăng chuyến và theo dõi tài xế theo thời gian thực</span>
-            </div>
+            <h1 class="h5 fw-bold text-dark mb-0">Xin chào, @Model.DisplayName</h1>
+            <div class="small text-secondary">Quản lý đăng chuyến, lộ trình bản đồ và theo dõi tài xế theo thời gian thực</div>
         </div>
         <div class="d-flex flex-wrap gap-2">
-            <a class="btn btn-tl-outline btn-sm" asp-area="Shipper" asp-controller="Shipments" asp-action="Index">Danh sách chuyến</a>
-            <a class="btn btn-tl-primary btn-sm" asp-area="Shipper" asp-controller="Shipments" asp-action="Create">+ Đăng chuyến hàng</a>
+            <a class="btn btn-sm btn-tl-outline" asp-area="Shipper" asp-controller="Shipments" asp-action="Index">Danh sách đơn</a>
+            <a class="ptl-cta-yellow py-1 px-3 small" asp-area="Shipper" asp-controller="Shipments" asp-action="Create">+ Đăng chuyến hàng</a>
+        </div>
+    </div>
+
+    <div class="ptl-overview-grid">
+        <div class="ptl-overview-item">
+            <div class="small text-secondary mb-1">Tổng chuyến đã đăng</div>
+            <div class="d-flex align-items-center justify-content-between gap-2">
+                <div class="fs-3 fw-bold text-dark">@Model.TotalShipments</div>
+                <span class="ptl-pill ptl-pill-slate">Toàn bộ</span>
+            </div>
+        </div>
+
+        <div class="ptl-overview-item">
+            <div class="small text-secondary mb-1">Đang tìm tài xế</div>
+            <div class="d-flex align-items-center justify-content-between gap-2">
+                <div class="fs-3 fw-bold text-dark">@Model.OpenShipments</div>
+                <span class="ptl-pill ptl-pill-amber">Chờ nhận</span>
+            </div>
+        </div>
+
+        <div class="ptl-overview-item">
+            <div class="small text-secondary mb-1">Đang thực hiện</div>
+            <div class="d-flex align-items-center justify-content-between gap-2">
+                <div class="fs-3 fw-bold text-dark">@(Model.AssignedShipments + Model.InTransitShipments)</div>
+                <span class="ptl-pill ptl-pill-teal">Đang giao</span>
+            </div>
+        </div>
+
+        <div class="ptl-overview-item">
+            <div class="small text-secondary mb-1">Hoàn thành</div>
+            <div class="d-flex align-items-center justify-content-between gap-2">
+                <div class="fs-3 fw-bold text-dark">@Model.CompletedShipments</div>
+                <span class="ptl-pill ptl-pill-green">Đã hủy: @Model.CancelledShipments</span>
+            </div>
         </div>
     </div>
 </div>
 
-<!-- 6 KPI Chủ hàng -->
-<div class="row g-3 mb-4">
-    <div class="col-6 col-md-4 col-xl-2">
-        <div class="tl-kpi-card">
-            <div class="tl-kpi-label mb-1">Tổng chuyến đã đăng</div>
-            <div class="tl-kpi-value">@Model.TotalShipments</div>
-        </div>
-    </div>
-    <div class="col-6 col-md-4 col-xl-2">
-        <div class="tl-kpi-card">
-            <div class="tl-kpi-label mb-1">Đang tìm tài xế</div>
-            <div class="tl-kpi-value text-primary">@Model.OpenShipments</div>
-        </div>
-    </div>
-    <div class="col-6 col-md-4 col-xl-2">
-        <div class="tl-kpi-card">
-            <div class="tl-kpi-label mb-1">Đã có tài xế</div>
-            <div class="tl-kpi-value text-info">@Model.AssignedShipments</div>
-        </div>
-    </div>
-    <div class="col-6 col-md-4 col-xl-2">
-        <div class="tl-kpi-card">
-            <div class="tl-kpi-label mb-1">Đang vận chuyển</div>
-            <div class="tl-kpi-value">@Model.InTransitShipments</div>
-        </div>
-    </div>
-    <div class="col-6 col-md-4 col-xl-2">
-        <div class="tl-kpi-card">
-            <div class="tl-kpi-label mb-1">Hoàn thành</div>
-            <div class="tl-kpi-value text-success">@Model.CompletedShipments</div>
-        </div>
-    </div>
-    <div class="col-6 col-md-4 col-xl-2">
-        <div class="tl-kpi-card">
-            <div class="tl-kpi-label mb-1">Đã hủy</div>
-            <div class="tl-kpi-value text-secondary">@Model.CancelledShipments</div>
-        </div>
-    </div>
-</div>
-
-<div class="tl-card p-4">
+<div class="ptl-card">
     <div class="d-flex justify-content-between align-items-center mb-3">
-        <h2 class="h5 fw-bold text-dark mb-0">Chuyến hàng gần đây</h2>
-        <a class="small text-decoration-none fw-semibold" asp-area="Shipper" asp-controller="Shipments" asp-action="Index">Xem tất cả</a>
+        <h2 class="h6 fw-bold text-dark mb-0">Chuyến hàng gần đây</h2>
+        <a class="small text-decoration-none fw-semibold" asp-area="Shipper" asp-controller="Shipments" asp-action="Index">Mở bảng điều phối</a>
     </div>
 
     @if (Model.RecentShipments.Count == 0)
     {
         <div class="text-center py-4">
             <p class="text-secondary small mb-3">Bạn chưa đăng chuyến hàng nào.</p>
-            <a class="btn btn-tl-primary btn-sm" asp-area="Shipper" asp-controller="Shipments" asp-action="Create">Đăng chuyến đầu tiên</a>
+            <a class="ptl-cta-yellow" asp-area="Shipper" asp-controller="Shipments" asp-action="Create">Đăng chuyến đầu tiên</a>
         </div>
     }
     else
     {
-        <div class="table-responsive">
-            <table class="table align-middle mb-0">
-                <thead class="table-light small">
-                    <tr>
-                        <th>Mã chuyến</th>
-                        <th>Tuyến đường</th>
-                        <th>Hàng hóa</th>
-                        <th>Giá cước</th>
-                        <th>Trạng thái</th>
-                        <th></th>
-                    </tr>
-                </thead>
-                <tbody class="small">
-                    @foreach (var item in Model.RecentShipments)
-                    {
-                        var (badge, text) = ShipmentStatusHelper.GetBadge(item.Status);
-                        <tr>
-                            <td class="fw-semibold">@item.ShipmentCode</td>
-                            <td>@item.PickupProvince → @item.DeliveryProvince</td>
-                            <td>@item.CargoName (@item.WeightTons.ToString("0.##") tấn)</td>
-                            <td class="fw-semibold text-primary">@item.OfferedPrice.ToString("N0") đ</td>
-                            <td><span class="badge @badge">@text</span></td>
-                            <td class="text-end">
-                                <a class="btn btn-sm btn-outline-primary" asp-area="Shipper" asp-controller="Shipments" asp-action="Details" asp-route-id="@item.Id">Chi tiết</a>
-                            </td>
-                        </tr>
-                    }
-                </tbody>
-            </table>
+        <div class="row g-2">
+            @foreach (var item in Model.RecentShipments)
+            {
+                var (_, text) = ShipmentStatusHelper.GetBadge(item.Status);
+                var pillCss = item.Status switch
+                {
+                    ShipmentStatus.Completed or ShipmentStatus.InTransit => "ptl-pill-green",
+                    ShipmentStatus.Delivered or ShipmentStatus.GoingToPickup or ShipmentStatus.PickedUp => "ptl-pill-teal",
+                    ShipmentStatus.Disputed or ShipmentStatus.Cancelled => "ptl-pill-red",
+                    ShipmentStatus.Assigned => "ptl-pill-blue",
+                    _ => "ptl-pill-amber"
+                };
+                <div class="col-md-6">
+                    <a class="ptl-order-card rounded border h-100" asp-area="Shipper" asp-controller="Shipments" asp-action="Details" asp-route-id="@item.Id" style="border-left-width: 3px;">
+                        <div class="d-flex justify-content-between align-items-center gap-2 mb-1">
+                            <span class="ptl-order-code">@item.ShipmentCode</span>
+                            <span class="ptl-pill @pillCss">@text</span>
+                        </div>
+                        <div class="fw-semibold text-dark small mb-1">@item.PickupProvince → @item.DeliveryProvince</div>
+                        <div class="d-flex justify-content-between align-items-center small text-secondary">
+                            <span class="text-truncate">@item.CargoName (@item.WeightTons.ToString("0.##") tấn)</span>
+                            <strong class="text-dark ms-2 text-nowrap">@item.OfferedPrice.ToString("N0") đ</strong>
+                        </div>
+                    </a>
+                </div>
+            }
         </div>
     }
 </div>

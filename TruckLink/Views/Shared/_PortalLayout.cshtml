@@ -1,0 +1,150 @@
+@using TruckLink.Constants
+@{
+    var currentArea = ViewContext.RouteData.Values["area"]?.ToString() ?? AppRoles.Shipper;
+    var currentController = ViewContext.RouteData.Values["controller"]?.ToString() ?? "Dashboard";
+    var activeFilter = ViewContext.HttpContext.Request.Query["filter"].ToString();
+    var isDriver = string.Equals(currentArea, AppRoles.Driver, StringComparison.OrdinalIgnoreCase);
+    var portalLabel = isDriver ? "Cổng Tài xế" : "Cổng Chủ hàng";
+}
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] - TruckLink</title>
+    <script>
+        (function () {
+            try {
+                if (localStorage.getItem("tl-portal-theme") === "dark") {
+                    document.documentElement.setAttribute("data-portal-theme", "dark");
+                }
+            } catch (e) { }
+        })();
+    </script>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/portal-dashboard.css" asp-append-version="true" />
+    @await RenderSectionAsync("Styles", required: false)
+</head>
+<body class="ptl-body">
+    <!-- Topbar cố định kiểu Transport Portal -->
+    <header class="ptl-topbar">
+        <div class="d-flex align-items-center gap-2 min-w-0">
+            <button class="ptl-icon-btn d-lg-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#dashMobileSidebar" aria-controls="dashMobileSidebar" aria-label="Mở menu">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="4" x2="20" y1="12" y2="12" /><line x1="4" x2="20" y1="6" y2="6" /><line x1="4" x2="20" y1="18" y2="18" /></svg>
+            </button>
+            <a class="d-flex align-items-center gap-2 text-decoration-none" asp-area="@currentArea" asp-controller="Dashboard" asp-action="Index">
+                <span class="ptl-brand-mark" aria-hidden="true">T</span>
+                <div class="lh-1">
+                    <div class="fw-bold text-dark" style="font-size: 0.98rem;">TruckLink</div>
+                    <div class="text-secondary" style="font-size: 0.7rem;">@portalLabel</div>
+                </div>
+            </a>
+            <span class="vr mx-2 d-none d-md-inline-block" style="height: 22px;"></span>
+            <span class="fw-semibold text-dark small text-truncate d-none d-md-inline">@ViewData["Title"]</span>
+        </div>
+
+        <div class="d-flex align-items-center gap-2">
+            <a id="tl-notif-holder" class="ptl-icon-btn" asp-area="" asp-controller="Notifications" asp-action="Index" title="Thông báo" aria-label="Thông báo">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" /><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" /></svg>
+                <span id="tl-notif-badge" class="badge rounded-pill bg-danger position-absolute top-0 start-100 translate-middle d-none" style="font-size: 0.64rem;">0</span>
+            </a>
+
+            <a class="ptl-icon-btn d-none d-sm-inline-flex" asp-area="" asp-controller="Home" asp-action="Index" title="Trang chủ" aria-label="Trang chủ">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /><polyline points="9 22 9 12 15 12 15 22" /></svg>
+            </a>
+
+            <a class="d-flex align-items-center gap-2 text-decoration-none ps-1" asp-area="@currentArea" asp-controller="Profile" asp-action="Index">
+                <span class="rounded-circle bg-primary bg-opacity-10 text-primary fw-bold d-inline-flex align-items-center justify-content-center" style="width:32px;height:32px;font-size:0.8rem;">
+                    @(User.Identity?.Name?.FirstOrDefault().ToString().ToUpperInvariant() ?? "U")
+                </span>
+                <span class="small fw-medium text-dark d-none d-md-inline text-truncate" style="max-width: 190px;">@User.Identity?.Name</span>
+            </a>
+        </div>
+    </header>
+
+    <div class="ptl-shell">
+        <!-- Sidebar Desktop -->
+        <aside class="ptl-sidebar d-none d-lg-block" aria-label="Menu phân hệ">
+            @await Component.InvokeAsync("PortalSidebar", new { role = currentArea, currentController, activeFilter, isMobile = false })
+        </aside>
+
+        <!-- Offcanvas Sidebar Mobile -->
+        <div class="offcanvas offcanvas-start" tabindex="-1" id="dashMobileSidebar" aria-labelledby="dashMobileSidebarLabel" style="width: 276px; background-color: var(--ptl-surface); color: var(--ptl-text);">
+            <div class="offcanvas-header border-bottom" style="border-color: var(--ptl-border) !important;">
+                <div class="d-flex align-items-center gap-2" id="dashMobileSidebarLabel">
+                    <span class="ptl-brand-mark" aria-hidden="true">T</span>
+                    <div>
+                        <div class="fw-bold">TruckLink</div>
+                        <div class="small text-secondary">@portalLabel</div>
+                    </div>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Đóng"></button>
+            </div>
+            <div class="offcanvas-body p-0">
+                @await Component.InvokeAsync("PortalSidebar", new { role = currentArea, currentController, activeFilter, isMobile = true })
+            </div>
+        </div>
+
+        <!-- Main Workspace -->
+        <main class="ptl-main">
+            @if (TempData["SuccessMessage"] is string okMsg)
+            {
+                <div class="alert alert-success alert-dismissible fade show" role="alert">
+                    @okMsg
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Đóng"></button>
+                </div>
+            }
+            @if (TempData["ErrorMessage"] is string errMsg)
+            {
+                <div class="alert alert-danger alert-dismissible fade show" role="alert">
+                    @errMsg
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Đóng"></button>
+                </div>
+            }
+            @if (TempData["WarningMessage"] is string warnMsg)
+            {
+                <div class="alert alert-warning alert-dismissible fade show" role="alert">
+                    @warnMsg
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Đóng"></button>
+                </div>
+            }
+
+            @RenderBody()
+        </main>
+    </div>
+
+    <div id="tl-toast-container" class="toast-container position-fixed bottom-0 end-0 p-3" style="z-index: 1080;"></div>
+
+    <script src="~/lib/jquery/dist/jquery.min.js"></script>
+    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="~/lib/signalr/signalr.min.js"></script>
+    <script src="~/js/site.js" asp-append-version="true"></script>
+    <script src="~/js/realtime.js" asp-append-version="true"></script>
+    <script>
+        document.addEventListener("DOMContentLoaded", function () {
+            var toggles = document.querySelectorAll("[data-ptl-theme-toggle]");
+            var isDark = document.documentElement.getAttribute("data-portal-theme") === "dark";
+            toggles.forEach(function (sw) {
+                sw.checked = isDark;
+                sw.addEventListener("change", function () {
+                    var dark = sw.checked;
+                    if (dark) {
+                        document.documentElement.setAttribute("data-portal-theme", "dark");
+                    } else {
+                        document.documentElement.removeAttribute("data-portal-theme");
+                    }
+                    toggles.forEach(function (other) { other.checked = dark; });
+                    try {
+                        localStorage.setItem("tl-portal-theme", dark ? "dark" : "light");
+                    } catch (e) { }
+                });
+            });
+        });
+    </script>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

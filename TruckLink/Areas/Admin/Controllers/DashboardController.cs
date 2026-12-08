@@ -20,11 +20,17 @@ public class DashboardController : Controller
         _dbContext = dbContext;
     }
 
-    public async Task<IActionResult> Index()
+    public async Task<IActionResult> Index([FromQuery] int days = 14)
     {
+        var rangeDays = days is 7 or 14 or 30 ? days : 14;
+
         var totalDrivers = await _dbContext.Drivers.AsNoTracking().CountAsync();
+        var activeDrivers = await _dbContext.Drivers.AsNoTracking()
+            .CountAsync(d => d.VerificationStatus == AccountVerificationStatus.Verified && d.User.IsActive);
         var totalShippers = await _dbContext.Shippers.AsNoTracking().CountAsync();
         var totalVehicles = await _dbContext.Vehicles.AsNoTracking().CountAsync(v => !v.IsDeleted);
+        var verifiedVehicles = await _dbContext.Vehicles.AsNoTracking()
+            .CountAsync(v => !v.IsDeleted && v.VerificationStatus == VehicleVerificationStatus.Verified);
 
         var statusCounts = await _dbContext.Shipments
             .AsNoTracking()
@@ -35,26 +41,106 @@ public class DashboardController : Controller
         int CountFor(params ShipmentStatus[] statuses) =>
             statusCounts.Where(x => statuses.Contains(x.Status)).Sum(x => x.Count);
 
-        var pendingDriversCount = await _dbContext.Drivers.AsNoTracking().CountAsync(d => d.VerificationStatus == AccountVerificationStatus.Pending);
-        var pendingVehiclesCount = await _dbContext.Vehicles.AsNoTracking().CountAsync(v => !v.IsDeleted && v.VerificationStatus == VehicleVerificationStatus.Pending);
-        var openComplaintsCount = await _dbContext.Complaints.AsNoTracking().CountAsync(c => c.Status == ComplaintStatus.Open || c.Status == ComplaintStatus.Investigating);
+        var totalShipments = statusCounts.Sum(x => x.Count);
+        var openShipments = CountFor(ShipmentStatus.Open);
+        var inTransitShipments = CountFor(
+            ShipmentStatus.Assigned,
+            ShipmentStatus.GoingToPickup,
+            ShipmentStatus.PickedUp,
+            ShipmentStatus.InTransit,
+            ShipmentStatus.Delivered);
+        var completedShipments = CountFor(ShipmentStatus.Completed);
+        var disputedOrCancelled = CountFor(ShipmentStatus.Disputed, ShipmentStatus.Cancelled);
 
-        // Biểu đồ 14 ngày gần nhất
-        var startDate = DateTime.UtcNow.Date.AddDays(-13);
+        var pendingDriversCount = await _dbContext.Drivers.AsNoTracking()
+            .CountAsync(d => d.VerificationStatus == AccountVerificationStatus.Pending);
+        var pendingVehiclesCount = await _dbContext.Vehicles.AsNoTracking()
+            .CountAsync(v => !v.IsDeleted && v.VerificationStatus == VehicleVerificationStatus.Pending);
+        var openComplaintsCount = await _dbContext.Complaints.AsNoTracking()
+            .CountAsync(c => c.Status == ComplaintStatus.Open || c.Status == ComplaintStatus.Investigating);
+
+        var todayStart = DateTime.UtcNow.Date;
+        var todayShipments = await _dbContext.Shipments.AsNoTracking()
+            .CountAsync(s => s.CreatedAt >= todayStart);
+
+        // Thời gian giao hàng trung bình từ dữ liệu thực tế hoặc OSRM ước tính
+        var completedTimingPairs = await _dbContext.Shipments
+            .AsNoTracking()
+            .Where(s => s.Status == ShipmentStatus.Completed && s.AssignedAt.HasValue && s.CompletedAt.HasValue)
+            .Select(s => new { s.AssignedAt, s.CompletedAt })
+            .ToListAsync();
+
+        int? avgDeliveryMinutes = null;
+        if (completedTimingPairs.Count > 0)
+        {
+            var avgMins = completedTimingPairs
+                .Select(x => Math.Max(1.0, (x.CompletedAt!.Value - x.AssignedAt!.Value).TotalMinutes))
+                .Average();
+            avgDeliveryMinutes = (int)Math.Round(avgMins, MidpointRounding.AwayFromZero);
+        }
+        else
+        {
+            var estimatedDurations = await _dbContext.Shipments
+                .AsNoTracking()
+                .Where(s => s.EstimatedDurationMinutes.HasValue && s.EstimatedDurationMinutes > 0)
+                .Select(s => s.EstimatedDurationMinutes!.Value)
+                .ToListAsync();
+            if (estimatedDurations.Count > 0)
+            {
+                avgDeliveryMinutes = (int)Math.Round(estimatedDurations.Average(), MidpointRounding.AwayFromZero);
+            }
+        }
+
+        var distanceValues = await _dbContext.Shipments
+            .AsNoTracking()
+            .Where(s => s.EstimatedDistanceKm.HasValue && s.EstimatedDistanceKm > 0)
+            .Select(s => s.EstimatedDistanceKm!.Value)
+            .ToListAsync();
+        var avgDistanceKm = distanceValues.Count > 0
+            ? Math.Round(distanceValues.Average(), 1, MidpointRounding.AwayFromZero)
+            : 0m;
+
+        var volumeAndWeight = await _dbContext.Shipments
+            .AsNoTracking()
+            .Where(s => s.Status != ShipmentStatus.Cancelled)
+            .GroupBy(_ => 1)
+            .Select(g => new
+            {
+                Weight = g.Sum(x => x.WeightTons),
+                Volume = g.Sum(x => x.VolumeM3 ?? 0m)
+            })
+            .FirstOrDefaultAsync();
+
+        var completionRate = totalShipments > 0
+            ? Math.Round(completedShipments * 100.0 / totalShipments, 1, MidpointRounding.AwayFromZero)
+            : 0.0;
+
+        // Biểu đồ đường hiệu suất theo ngày (rangeDays ngày gần nhất)
+        var startDate = DateTime.UtcNow.Date.AddDays(-(rangeDays - 1));
         var dailyRaw = await _dbContext.Shipments
             .AsNoTracking()
             .Where(s => s.CreatedAt >= startDate)
-            .GroupBy(s => s.CreatedAt.Date)
-            .Select(g => new { Date = g.Key, Count = g.Count() })
+            .GroupBy(s => new { Date = s.CreatedAt.Date, s.Status })
+            .Select(g => new { g.Key.Date, g.Key.Status, Count = g.Count() })
             .ToListAsync();
 
-        var dailyLabels = new List<string>();
-        var dailyCounts = new List<int>();
-        for (var i = 0; i < 14; i++)
+        var dailyLabels = new List<string>(rangeDays);
+        var dailyCounts = new List<int>(rangeDays);
+        var dailyCompletedCounts = new List<int>(rangeDays);
+        var dailyOpenOrIssueCounts = new List<int>(rangeDays);
+
+        for (var i = 0; i < rangeDays; i++)
         {
             var d = startDate.AddDays(i);
+            var dayItems = dailyRaw.Where(x => x.Date == d).ToList();
             dailyLabels.Add(d.ToString("dd/MM"));
-            dailyCounts.Add(dailyRaw.FirstOrDefault(x => x.Date == d)?.Count ?? 0);
+            dailyCounts.Add(dayItems.Sum(x => x.Count));
+            dailyCompletedCounts.Add(dayItems
+                .Where(x => x.Status is ShipmentStatus.Completed or ShipmentStatus.Delivered or ShipmentStatus.InTransit or ShipmentStatus.PickedUp or ShipmentStatus.GoingToPickup or ShipmentStatus.Assigned)
+                .Sum(x => x.Count));
+            dailyOpenOrIssueCounts.Add(dayItems
+                .Where(x => x.Status is ShipmentStatus.Open or ShipmentStatus.Disputed or ShipmentStatus.Cancelled)
+                .Sum(x => x.Count));
         }
 
         var statusLabels = new List<string>();
@@ -68,6 +154,59 @@ public class DashboardController : Controller
                 statusSeries.Add(c);
             }
         }
+
+        // Chuyến hàng đang hoạt động / gần đây cho widget tiến độ lộ trình
+        var activeShipments = await _dbContext.Shipments
+            .AsNoTracking()
+            .Include(s => s.AssignedVehicle)
+            .Include(s => s.AssignedDriver).ThenInclude(d => d!.User)
+            .Where(s => s.Status != ShipmentStatus.Cancelled)
+            .OrderBy(s =>
+                s.Status == ShipmentStatus.InTransit || s.Status == ShipmentStatus.PickedUp || s.Status == ShipmentStatus.GoingToPickup || s.Status == ShipmentStatus.Assigned
+                    ? 0
+                    : s.Status == ShipmentStatus.Delivered || s.Status == ShipmentStatus.Open ? 1 : 2)
+            .ThenByDescending(s => s.UpdatedAt ?? s.CreatedAt)
+            .Take(4)
+            .ToListAsync();
+
+        // Điểm ghim bản đồ giám sát từ các chuyến có tọa độ
+        var geoShipments = await _dbContext.Shipments
+            .AsNoTracking()
+            .Include(s => s.AssignedVehicle)
+            .Include(s => s.AssignedDriver).ThenInclude(d => d!.User)
+            .Where(s => s.PickupLatitude.HasValue && s.PickupLongitude.HasValue)
+            .OrderByDescending(s => s.UpdatedAt ?? s.CreatedAt)
+            .Take(25)
+            .ToListAsync();
+
+        var mapMarkers = geoShipments.Select(s =>
+        {
+            var statusGroup = s.Status switch
+            {
+                ShipmentStatus.InTransit or ShipmentStatus.PickedUp or ShipmentStatus.Delivered => "in_transit",
+                ShipmentStatus.Assigned or ShipmentStatus.GoingToPickup => "pickup",
+                ShipmentStatus.Completed => "completed",
+                ShipmentStatus.Disputed or ShipmentStatus.Cancelled => "disputed",
+                _ => "open"
+            };
+
+            return new AdminMapMarkerItem
+            {
+                ShipmentId = s.Id,
+                ShipmentCode = s.ShipmentCode,
+                LicensePlate = s.AssignedVehicle?.LicensePlate,
+                DriverName = s.AssignedDriver?.User.FullName,
+                PickupProvince = s.PickupProvince,
+                DeliveryProvince = s.DeliveryProvince,
+                Lat = s.PickupLatitude!.Value,
+                Lng = s.PickupLongitude!.Value,
+                DeliveryLat = s.DeliveryLatitude,
+                DeliveryLng = s.DeliveryLongitude,
+                StatusGroup = statusGroup,
+                StatusLabel = ShipmentStatusHelper.GetBadge(s.Status).Label,
+                DistanceKm = s.EstimatedDistanceKm
+            };
+        }).ToList();
 
         var pendingDrivers = await _dbContext.Drivers
             .AsNoTracking()
@@ -89,19 +228,35 @@ public class DashboardController : Controller
 
         var vm = new AdminDashboardViewModel
         {
+            SelectedDays = rangeDays,
             TotalDrivers = totalDrivers,
+            ActiveDrivers = activeDrivers,
             TotalShippers = totalShippers,
             TotalVehicles = totalVehicles,
-            TotalShipments = statusCounts.Sum(x => x.Count),
-            OpenShipments = CountFor(ShipmentStatus.Open),
-            InTransitShipments = CountFor(ShipmentStatus.Assigned, ShipmentStatus.GoingToPickup, ShipmentStatus.PickedUp, ShipmentStatus.InTransit, ShipmentStatus.Delivered),
-            CompletedShipments = CountFor(ShipmentStatus.Completed),
+            VerifiedVehicles = verifiedVehicles,
+            TotalShipments = totalShipments,
+            TodayShipments = todayShipments,
+            OpenShipments = openShipments,
+            InTransitShipments = inTransitShipments,
+            CompletedShipments = completedShipments,
+            DisputedOrCancelledShipments = disputedOrCancelled,
             PendingVerifications = pendingDriversCount + pendingVehiclesCount,
+            PendingDriversCount = pendingDriversCount,
+            PendingVehiclesCount = pendingVehiclesCount,
             OpenComplaints = openComplaintsCount,
+            CompletionRatePercent = completionRate,
+            AverageDeliveryMinutes = avgDeliveryMinutes,
+            AverageDistanceKm = avgDistanceKm,
+            TotalWeightTons = volumeAndWeight?.Weight ?? 0m,
+            TotalVolumeM3 = volumeAndWeight?.Volume ?? 0m,
             DailyLabels = dailyLabels,
             DailyShipmentCounts = dailyCounts,
+            DailyCompletedCounts = dailyCompletedCounts,
+            DailyOpenOrIssueCounts = dailyOpenOrIssueCounts,
             StatusLabels = statusLabels,
             StatusCounts = statusSeries,
+            ActiveShipments = activeShipments,
+            MapMarkers = mapMarkers,
             PendingDrivers = pendingDrivers,
             PendingVehicles = pendingVehicles
         };

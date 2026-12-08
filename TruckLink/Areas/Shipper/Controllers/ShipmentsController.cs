@@ -6,6 +6,7 @@ using Microsoft.EntityFrameworkCore;
 using TruckLink.Areas.Shipper.ViewModels;
 using TruckLink.Constants;
 using TruckLink.Data;
+using TruckLink.Helpers;
 using TruckLink.Models.Entities;
 using TruckLink.Models.Enums;
 using TruckLink.Services.Interfaces;
@@ -36,7 +37,7 @@ public class ShipmentsController : Controller
         _notificationService = notificationService;
     }
 
-    public async Task<IActionResult> Index([FromQuery] ShipperShipmentFilterViewModel filter)
+    public async Task<IActionResult> Index([FromQuery] ShipperShipmentFilterViewModel model)
     {
         var shipper = await GetCurrentShipperAsync();
         if (shipper == null)
@@ -50,40 +51,97 @@ public class ShipmentsController : Controller
                 .ThenInclude(r => r.RequiredVehicleType)
             .Include(s => s.Requirement!)
                 .ThenInclude(r => r.RequiredBodyType)
+            .Include(s => s.AssignedVehicle)
             .Where(s => s.ShipperId == shipper.Id);
 
-        if (filter.Status.HasValue)
+        var normalizedFilter = model.Filter?.Trim().ToLowerInvariant();
+        model.Filter = normalizedFilter;
+
+        if (!string.IsNullOrEmpty(normalizedFilter))
         {
-            query = query.Where(s => s.Status == filter.Status.Value);
+            query = normalizedFilter switch
+            {
+                "open" => query.Where(s => s.Status == ShipmentStatus.Open),
+                "active" => query.Where(s => s.Status == ShipmentStatus.Assigned || s.Status == ShipmentStatus.GoingToPickup || s.Status == ShipmentStatus.PickedUp || s.Status == ShipmentStatus.InTransit || s.Status == ShipmentStatus.Delivered),
+                "completed" => query.Where(s => s.Status == ShipmentStatus.Completed),
+                "cancelled" => query.Where(s => s.Status == ShipmentStatus.Cancelled || s.Status == ShipmentStatus.Disputed),
+                _ => query
+            };
+        }
+        else if (model.Status.HasValue)
+        {
+            query = query.Where(s => s.Status == model.Status.Value);
         }
 
-        if (filter.FromDate.HasValue)
+        if (model.FromDate.HasValue)
         {
-            var from = filter.FromDate.Value.Date;
+            var from = model.FromDate.Value.Date;
             query = query.Where(s => s.CreatedAt >= from);
         }
 
-        if (filter.ToDate.HasValue)
+        if (model.ToDate.HasValue)
         {
-            var toExclusive = filter.ToDate.Value.Date.AddDays(1);
+            var toExclusive = model.ToDate.Value.Date.AddDays(1);
             query = query.Where(s => s.CreatedAt < toExclusive);
         }
 
-        if (!string.IsNullOrWhiteSpace(filter.Keyword))
+        if (!string.IsNullOrWhiteSpace(model.Keyword))
         {
-            var kw = filter.Keyword.Trim();
+            var kw = model.Keyword.Trim();
             query = query.Where(s => s.ShipmentCode.Contains(kw) || s.CargoName.Contains(kw));
         }
 
-        filter.Page = Math.Max(1, filter.Page);
-        filter.TotalCount = await query.CountAsync();
-        filter.Items = await query
+        model.Page = Math.Max(1, model.Page);
+        model.TotalCount = await query.CountAsync();
+        model.Items = await query
             .OrderByDescending(s => s.CreatedAt)
-            .Skip((filter.Page - 1) * filter.PageSize)
-            .Take(filter.PageSize)
+            .Skip((model.Page - 1) * model.PageSize)
+            .Take(model.PageSize)
             .ToListAsync();
 
-        return View(filter);
+        if (model.Items.Count > 0)
+        {
+            var targetId = model.SelectedId.HasValue && model.Items.Any(s => s.Id == model.SelectedId.Value)
+                ? model.SelectedId.Value
+                : model.Items[0].Id;
+
+            var selected = await _dbContext.Shipments
+                .AsNoTracking()
+                .Include(s => s.Requirement!)
+                    .ThenInclude(r => r.RequiredVehicleType)
+                .Include(s => s.Requirement!)
+                    .ThenInclude(r => r.RequiredBodyType)
+                .Include(s => s.StatusHistories.OrderByDescending(h => h.ChangedAt))
+                    .ThenInclude(h => h.ChangedByUser)
+                .Include(s => s.Reviews)
+                .FirstOrDefaultAsync(s => s.Id == targetId && s.ShipperId == shipper.Id);
+
+            if (selected != null)
+            {
+                // Chỉ nạp thông tin liên hệ tài xế sau khi chuyến đã được nhận thành công (BR-08)
+                if (selected.AssignedDriverId.HasValue && selected.Status != ShipmentStatus.Open)
+                {
+                    selected.AssignedDriver = await _dbContext.Drivers
+                        .AsNoTracking()
+                        .Include(d => d.User)
+                        .FirstOrDefaultAsync(d => d.Id == selected.AssignedDriverId.Value);
+
+                    if (selected.AssignedVehicleId.HasValue)
+                    {
+                        selected.AssignedVehicle = await _dbContext.Vehicles
+                            .AsNoTracking()
+                            .Include(v => v.VehicleType)
+                            .Include(v => v.BodyType)
+                            .FirstOrDefaultAsync(v => v.Id == selected.AssignedVehicleId.Value);
+                    }
+                }
+
+                model.SelectedShipment = selected;
+                model.SelectedHasReviewed = selected.Reviews.Any(r => r.ReviewerUserId == shipper.UserId);
+            }
+        }
+
+        return View(model);
     }
 
     [HttpGet]
@@ -153,6 +211,15 @@ public class ShipmentsController : Controller
         await using var transaction = await _dbContext.Database.BeginTransactionAsync();
         try
         {
+            var hasBothCoords = model.PickupLatitude.HasValue && model.PickupLongitude.HasValue
+                                && model.DeliveryLatitude.HasValue && model.DeliveryLongitude.HasValue;
+            var resolvedDistanceKm = hasBothCoords
+                ? (model.EstimatedDistanceKm.HasValue
+                    ? Math.Round(model.EstimatedDistanceKm.Value, 1, MidpointRounding.AwayFromZero)
+                    : (decimal?)MapHelper.CalculateDistanceKm(model.PickupLatitude, model.PickupLongitude, model.DeliveryLatitude, model.DeliveryLongitude))
+                : null;
+            var resolvedDurationMins = hasBothCoords ? model.EstimatedDurationMinutes : null;
+
             var shipment = new Shipment
             {
                 ShipmentCode = $"TL-{DateTime.UtcNow:yyyyMMdd}-{Guid.NewGuid().ToString("N")[..6].ToUpperInvariant()}",
@@ -168,8 +235,14 @@ public class ShipmentsController : Controller
                 CargoImageUrl = cargoImageUrl,
                 PickupProvince = model.PickupProvince.Trim(),
                 PickupAddress = model.PickupAddress.Trim(),
+                PickupLatitude = model.PickupLatitude,
+                PickupLongitude = model.PickupLongitude,
                 DeliveryProvince = model.DeliveryProvince.Trim(),
                 DeliveryAddress = model.DeliveryAddress.Trim(),
+                DeliveryLatitude = model.DeliveryLatitude,
+                DeliveryLongitude = model.DeliveryLongitude,
+                EstimatedDistanceKm = resolvedDistanceKm,
+                EstimatedDurationMinutes = resolvedDurationMins,
                 PickupTime = model.PickupTime,
                 ExpectedDeliveryTime = model.ExpectedDeliveryTime,
                 OfferedPrice = model.OfferedPrice,
@@ -274,8 +347,14 @@ public class ShipmentsController : Controller
             ExistingCargoImageUrl = shipment.CargoImageUrl,
             PickupProvince = shipment.PickupProvince,
             PickupAddress = shipment.PickupAddress,
+            PickupLatitude = shipment.PickupLatitude,
+            PickupLongitude = shipment.PickupLongitude,
             DeliveryProvince = shipment.DeliveryProvince,
             DeliveryAddress = shipment.DeliveryAddress,
+            DeliveryLatitude = shipment.DeliveryLatitude,
+            DeliveryLongitude = shipment.DeliveryLongitude,
+            EstimatedDistanceKm = shipment.EstimatedDistanceKm,
+            EstimatedDurationMinutes = shipment.EstimatedDurationMinutes,
             PickupTime = shipment.PickupTime,
             ExpectedDeliveryTime = shipment.ExpectedDeliveryTime,
             OfferedPrice = shipment.OfferedPrice,
@@ -374,8 +453,20 @@ public class ShipmentsController : Controller
         shipment.VolumeM3 = model.VolumeM3;
         shipment.PickupProvince = model.PickupProvince.Trim();
         shipment.PickupAddress = model.PickupAddress.Trim();
+        shipment.PickupLatitude = model.PickupLatitude;
+        shipment.PickupLongitude = model.PickupLongitude;
         shipment.DeliveryProvince = model.DeliveryProvince.Trim();
         shipment.DeliveryAddress = model.DeliveryAddress.Trim();
+        shipment.DeliveryLatitude = model.DeliveryLatitude;
+        shipment.DeliveryLongitude = model.DeliveryLongitude;
+        var hasUpdatedCoords = model.PickupLatitude.HasValue && model.PickupLongitude.HasValue
+                               && model.DeliveryLatitude.HasValue && model.DeliveryLongitude.HasValue;
+        shipment.EstimatedDistanceKm = hasUpdatedCoords
+            ? (model.EstimatedDistanceKm.HasValue
+                ? Math.Round(model.EstimatedDistanceKm.Value, 1, MidpointRounding.AwayFromZero)
+                : (decimal?)MapHelper.CalculateDistanceKm(model.PickupLatitude, model.PickupLongitude, model.DeliveryLatitude, model.DeliveryLongitude))
+            : null;
+        shipment.EstimatedDurationMinutes = hasUpdatedCoords ? model.EstimatedDurationMinutes : null;
         shipment.PickupTime = model.PickupTime;
         shipment.ExpectedDeliveryTime = model.ExpectedDeliveryTime;
         shipment.OfferedPrice = model.OfferedPrice;
