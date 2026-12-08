@@ -36,7 +36,7 @@
 | **6** | Phân hệ Shipper: Dashboard, Hồ sơ, Đăng chuyến & Quản lý chuyến | **Hoàn thành** |
 | **7** | Marketplace Tìm kiếm, Lọc đa tiêu chí & Matching xe cho Tài xế | **Hoàn thành** |
 | **8** | Nghiệp vụ Nhận chuyến FCFS, chống đồng thời & hiển thị thông tin tài xế | **Hoàn thành** |
-| **9** | Quản lý quá trình vận chuyển (9 trạng thái, ảnh bàn giao, lịch sử) | Chưa triển khai |
+| **9** | Quản lý quá trình vận chuyển (9 trạng thái, ảnh bàn giao, lịch sử) | **Hoàn thành** |
 | **10** | Trang Quản trị Admin (Thống kê, Kiểm duyệt, Danh mục xe, Khiếu nại, Audit Log) | Chưa triển khai |
 | **11** | SignalR thời gian thực, Hoàn thiện UI/UX, Kiểm thử, Bảo mật, Tối ưu & Triển khai | Chưa triển khai |
 
@@ -111,6 +111,11 @@
 
 1. **Dịch vụ Đặt chuyến chống xung đột (`IBookingService`):** Triển khai cơ chế First-Come, First-Served trong Transaction kết hợp `RowVersion` và Filtered Unique Index `UX_Bookings_Shipment_Active`; kiểm tra đủ 7 điều kiện/trường hợp lỗi (xác minh tài xế, quyền sở hữu xe, trạng thái xe, matching, chuyến đã nhận/hủy, xung đột đồng thời, lỗi DB).
 2. **Thông báo & Lịch sử Đặt chuyến:** Tạo `INotificationService`, `NotificationsController` (đánh dấu đã đọc, đếm chưa đọc trên header) và `TripsController` cho Tài xế; mở hiển thị thông tin tài xế (họ tên, SĐT, ảnh, biển số, tải trọng) cho Chủ hàng chỉ sau khi nhận chuyến thành công (`12/12` test passed, gồm test 4 tài xế nhận cùng lúc).
+
+### Giai đoạn 9 – Quản lý Quá trình Vận chuyển (Hoàn thành)
+
+1. **Dịch vụ Vòng đời 9 Trạng thái (`IShipmentLifecycleService`):** Áp đặt chặt chẽ ma trận chuyển trạng thái hợp lệ (`Open → Assigned → GoingToPickup → PickedUp → InTransit → Delivered → Completed`, `Cancelled`, `Disputed`), chặn nhảy cóc và chặn hoàn thành khi chưa giao hàng.
+2. **Thao tác Tài xế & Chủ hàng:** Tài xế cập nhật từng chặng trên giao diện tối ưu điện thoại kèm tải ảnh xác nhận và ghi chú; Chủ hàng xem lịch sử trạng thái/ảnh minh chứng, xác nhận hoàn thành (cập nhật `Booking = Completed`, tăng `CompletedTripsCount`), đánh giá 1–5 sao (`ReviewsController`) và gửi khiếu nại (`ComplaintsController`) (`14/14` test passed).
 
 ---
 
