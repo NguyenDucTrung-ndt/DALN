@@ -30,7 +30,7 @@
 | :---: | :--- | :--- |
 | **1** | Phân tích nghiệp vụ, Use Case, Activity, ERD/CSDL, SRS & Cấu trúc chức năng | **Hoàn thành** |
 | **2** | Khởi tạo ASP.NET Core MVC, cấu trúc thư mục, Layout & giao diện nền tảng | **Hoàn thành** |
-| **3** | Thiết kế Entity, `ApplicationDbContext`, kết nối SQL Server, Migration & Seed danh mục | Chưa triển khai |
+| **3** | Thiết kế Entity, `ApplicationDbContext`, kết nối SQL Server, Migration & Seed danh mục | **Hoàn thành** |
 | **4** | Đăng ký, Đăng nhập, Đăng xuất & Phân quyền Identity (3 Roles) | Chưa triển khai |
 | **5** | Phân hệ Driver: Dashboard, Hồ sơ, Giấy tờ & Quản lý đa phương tiện | Chưa triển khai |
 | **6** | Phân hệ Shipper: Dashboard, Hồ sơ, Đăng chuyến & Quản lý chuyến | Chưa triển khai |
@@ -77,6 +77,13 @@
    - Hoàn thiện Trang chủ (Logo, Navigation, Banner giới thiệu, Khu vực dịch vụ, Lợi ích Chủ hàng & Tài xế, Quy trình 4 bước, CTA, Footer), Giới thiệu, Liên hệ, Đăng nhập và Đăng ký.
 5. **Kiểm tra Build & Trình duyệt:** `dotnet build TruckLink.sln` đạt **0 lỗi, 0 cảnh báo**; kiểm tra trực quan trên trình duyệt tại Desktop (`1280x800`), Tablet (`768x1024`) và Mobile (`390x844`) không tràn ngang, tương tác form/menu hoạt động ổn định.
 
+### Giai đoạn 3 – Thiết kế Database & Kết nối SQL Server (Hoàn thành)
+
+1. **Kết nối SQL Server an toàn:** Cài đặt EF Core 8 (`8.0.11`) và Identity EF Core; lưu chuỗi kết nối `.\SQLEXPRESS` (`TruckLinkDb`) bằng `dotnet user-secrets` (`appsettings.json` chỉ chứa placeholder rỗng).
+2. **Xây dựng Mô hình Dữ liệu:** Tạo **10 Enum** (`Models/Enums/`) và **16 Entity** (`Models/Entities/`), tách độc lập `VehicleTypes`, `VehicleBodyTypes`, `LoadCapacities` và `ContainerSizeFeet` (`20`/`40`/`45` feet).
+3. **Fluent API & Chống xung đột:** Tạo `ApplicationDbContext` cùng `Data/Configurations/` (thiết lập `HasPrecision`, 23 Check Constraints, `DeleteBehavior.Restrict` chống Multiple Cascade Paths, `RowVersion` trên `Shipments`, và Filtered Unique Index `UX_Bookings_Shipment_Active` + `UX_Vehicles_LicensePlate_Active`).
+4. **Migration & Seed Data:** Tạo và cập nhật Migration `InitialCreate` tạo thành công **23 bảng** (39 khóa ngoại) trên SQL Server Express; seed 3 Roles (`Driver`, `Shipper`, `Admin`), 5 `VehicleTypes`, 8 `VehicleBodyTypes` và 9 `LoadCapacities` (không seed mật khẩu Admin yếu; `AspNetUsers` có 0 bản ghi).
+
 ---
 
 ## 5. Cấu trúc Thư mục Hiện tại
@@ -87,21 +94,19 @@ DALN/
 ├── global.json                                 # Cố định .NET SDK 8.0.425 LTS
 ├── TruckLink.sln                               # Solution chính
 ├── README.md                                   # Tổng hợp thông tin dự án & tiến độ thực hiện
-├── Documentation/
-│   ├── 01-Project-Overview.md                  # Tổng quan, phân tích 3 vai trò, kiến trúc & UI/UX
-│   ├── 02-SRS.md                               # Đặc tả yêu cầu chức năng, phi chức năng & 16 Business Rules
-│   ├── 03-UseCase-Diagrams.md                  # Sơ đồ Use Case (Association/Include/Extend/Generalization)
-│   ├── 04-Activity-Diagrams.md                 # 8 sơ đồ Activity phân vai (Swimlane)
-│   ├── 05-Database-Design.md                   # ERD & đặc tả chi tiết 16 bảng SQL Server
-│   └── 06-Functional-Structure-And-Risks.md    # Cấu trúc Area/Controller & 10 vấn đề cần chốt
+├── Documentation/                              # Tài liệu phân tích & thiết kế (Giai đoạn 1)
 └── TruckLink/
-    ├── Areas/
-    │   ├── Driver/                             # Phân hệ Tài xế (sẵn sàng cho Giai đoạn 5+)
-    │   ├── Shipper/                            # Phân hệ Chủ hàng (sẵn sàng cho Giai đoạn 6+)
-    │   └── Admin/                              # Phân hệ Quản trị (sẵn sàng cho Giai đoạn 10+)
+    ├── Areas/                                  # Driver, Shipper, Admin (khung phân hệ)
     ├── Controllers/                            # HomeController, AccountController
-    ├── Data/                                   # Thư mục DbContext & Migrations (Giai đoạn 3)
-    ├── Models/                                 # ErrorViewModel (Entity bổ sung ở Giai đoạn 3)
+    ├── Data/
+    │   ├── Configurations/                     # Fluent API cho toàn bộ Entity
+    │   ├── Migrations/                         # InitialCreate migration
+    │   ├── ApplicationDbContext.cs
+    │   └── SeedData.cs
+    ├── Models/
+    │   ├── Entities/                           # 16 Entity nghiệp vụ + ApplicationUser
+    │   ├── Enums/                              # 10 Enum chuẩn hóa
+    │   └── ErrorViewModel.cs
     ├── Services/                               # Thư mục tầng nghiệp vụ (Giai đoạn 4+)
     ├── ViewModels/                             # ContactFormViewModel, LoginUiViewModel, RegisterUiViewModel
     ├── Views/                                  # _Layout, _Header, _Footer, Home/*, Account/*
@@ -111,11 +116,16 @@ DALN/
 
 ---
 
-## 6. Cách Chạy & Xem Tài liệu
+## 6. Cách Chạy & Kiểm tra
 
-- **Chạy website cục bộ (Giai đoạn 2):**
+- **Cấu hình chuỗi kết nối & cập nhật Database (trên máy mới):**
+  ```powershell
+  dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Server=.\SQLEXPRESS;Database=TruckLinkDb;Trusted_Connection=True;MultipleActiveResultSets=true;TrustServerCertificate=True;" --project TruckLink/TruckLink.csproj
+  dotnet ef database update --project TruckLink/TruckLink.csproj
+  ```
+- **Chạy website cục bộ:**
   ```powershell
   dotnet run --project TruckLink/TruckLink.csproj --urls http://localhost:5080
   ```
-  Sau đó mở Chrome truy cập `http://localhost:5080` (hoặc dùng `F12` kiểm tra Responsive các kích thước Desktop, Tablet, Mobile).
+  Sau đó mở Chrome truy cập `http://localhost:5080`.
 - **Xem tài liệu thiết kế:** Mở thư mục dự án bằng **VS Code**, mở bất kỳ file `.md` nào trong `Documentation/` và nhấn `Ctrl + Shift + V` (cài extension **Markdown Preview Mermaid Support** để xem đầy đủ sơ đồ Mermaid).

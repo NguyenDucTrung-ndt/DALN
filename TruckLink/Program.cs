@@ -1,4 +1,17 @@
+using Microsoft.EntityFrameworkCore;
+using TruckLink.Data;
+
 var builder = WebApplication.CreateBuilder(args);
+
+var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
+if (string.IsNullOrWhiteSpace(connectionString))
+{
+    throw new InvalidOperationException(
+        "Chưa cấu hình chuỗi kết nối 'ConnectionStrings:DefaultConnection' (sử dụng dotnet user-secrets hoặc biến môi trường).");
+}
+
+builder.Services.AddDbContext<ApplicationDbContext>(options =>
+    options.UseSqlServer(connectionString));
 
 // Add services to the container.
 builder.Services.AddControllersWithViews();
