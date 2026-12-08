@@ -1,0 +1,30 @@
+# .NET / Visual Studio / VS Code
+bin/
+obj/
+.vs/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+publish/
+[Dd]ebug/
+[Rr]elease/
+x64/
+x86/
+
+# VS Code (giữ lại extensions.json nếu có)
+.vscode/*
+!.vscode/extensions.json
+
+# Agent & local workspace config
+.agents/
+
+# TruckLink sensitive & runtime uploads
+App_Data/private-docs/
+TruckLink/App_Data/private-docs/
+wwwroot/uploads/
+TruckLink/wwwroot/uploads/
+appsettings.Local.json
+appsettings.*.local.json
+.env
+*.log

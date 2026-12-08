@@ -1,0 +1,88 @@
+# TruckLink – Hệ thống Kết nối Chủ hàng và Tài xế Xe tải
+
+Ứng dụng web ASP.NET Core MVC kết nối **Chủ hàng (Shipper)** có nhu cầu vận chuyển hàng hóa với **Tài xế xe tải (Driver)** đã được xác minh, dưới sự kiểm duyệt và điều hành của **Quản trị viên (Admin)**.
+
+---
+
+## 1. Công nghệ & Môi trường (Đã chốt)
+
+- **Nền tảng:** .NET 8.0 LTS (SDK `8.0.425`), ASP.NET Core MVC, Razor Views.
+- **Giao diện:** HTML5, CSS3, JavaScript, Bootstrap 5 (Responsive Desktop / Tablet / Mobile).
+- **Cơ sở dữ liệu:** Microsoft SQL Server Express (`.\SQLEXPRESS`), Entity Framework Core 8 (Migrations).
+- **Xác thực & Thời gian thực:** ASP.NET Core Identity (3 Roles: `Driver`, `Shipper`, `Admin`), SignalR.
+
+---
+
+## 2. Quy tắc Nghiệp vụ Cốt lõi
+
+- Tài xế và phương tiện phải được Admin xác minh (`Verified`) trước khi nhận chuyến.
+- Một tài xế có thể sở hữu nhiều phương tiện; **Loại xe**, **Tải trọng**, **Kiểu thùng** và **Container (20ft/40ft)** được quản lý độc lập.
+- Một chuyến hàng chỉ có tối đa một tài xế nhận chính theo cơ chế **First-Come, First-Served (FCFS)**, chống nhận trùng đồng thời ở tầng Transaction + `RowVersion` + Unique Index.
+- Đối chiếu tương thích phương tiện (Matching) và kiểm tra phân quyền/quyền sở hữu (RBAC + Ownership Check) bắt buộc thực hiện tại Backend.
+- Thông tin liên hệ chi tiết của tài xế chỉ hiển thị cho chủ hàng sở hữu chuyến sau khi chuyến được nhận thành công (`Assigned` trở đi).
+- Theo dõi đầy đủ vòng đời 9 trạng thái chuyến hàng kèm lịch sử thay đổi và ảnh minh chứng.
+
+---
+
+## 3. Tiến độ Phát triển Theo Giai đoạn
+
+| Giai đoạn | Nội dung | Trạng thái |
+| :---: | :--- | :--- |
+| **1** | Phân tích nghiệp vụ, Use Case, Activity, ERD/CSDL, SRS & Cấu trúc chức năng | **Hoàn thành** |
+| **2** | Khởi tạo ASP.NET Core MVC, cấu trúc thư mục, Layout & giao diện nền tảng | Chưa triển khai |
+| **3** | Thiết kế Entity, `ApplicationDbContext`, kết nối SQL Server, Migration & Seed danh mục | Chưa triển khai |
+| **4** | Đăng ký, Đăng nhập, Đăng xuất & Phân quyền Identity (3 Roles) | Chưa triển khai |
+| **5** | Phân hệ Driver: Dashboard, Hồ sơ, Giấy tờ & Quản lý đa phương tiện | Chưa triển khai |
+| **6** | Phân hệ Shipper: Dashboard, Hồ sơ, Đăng chuyến & Quản lý chuyến | Chưa triển khai |
+| **7** | Marketplace Tìm kiếm, Lọc đa tiêu chí & Matching xe cho Tài xế | Chưa triển khai |
+| **8** | Nghiệp vụ Nhận chuyến FCFS, chống đồng thời & hiển thị thông tin tài xế | Chưa triển khai |
+| **9** | Quản lý quá trình vận chuyển (9 trạng thái, ảnh bàn giao, lịch sử) | Chưa triển khai |
+| **10** | Trang Quản trị Admin (Thống kê, Kiểm duyệt, Danh mục xe, Khiếu nại, Audit Log) | Chưa triển khai |
+| **11** | SignalR thời gian thực, Hoàn thiện UI/UX, Kiểm thử, Bảo mật, Tối ưu & Triển khai | Chưa triển khai |
+
+---
+
+## 4. Nhật ký Những gì Đã Thực hiện
+
+### Giai đoạn 1 – Phân tích và Thiết kế Hệ thống (Hoàn thành)
+
+1. **Khảo sát môi trường:** Kiểm tra `.NET SDK` (`8.0.425` LTS & `11.0.100`), `SQL Server Express` (`.\SQLEXPRESS` đang chạy), `LocalDB` và `Git`, chốt stack `.NET 8.0 LTS` + `.\SQLEXPRESS`.
+2. **Phân tích nghiệp vụ & Kiến trúc tổng quan** ([01-Project-Overview.md](Documentation/01-Project-Overview.md)):
+   - Phân tích chi tiết mục tiêu, đặc thù sử dụng và toàn bộ chức năng của 3 nhóm người dùng (`Driver`, `Shipper`, `Admin`) cùng `Guest`.
+   - Thiết kế kiến trúc phân tầng MVC (`Areas/Driver`, `Areas/Shipper`, `Areas/Admin`, `Services`, `Data`, `Hubs`) và định hướng UI/UX logistics (Navy – Trắng – Xanh dương, Mobile-first cho tài xế).
+3. **Đặc tả yêu cầu phần mềm – SRS** ([02-SRS.md](Documentation/02-SRS.md)):
+   - Hệ thống hóa đầy đủ Functional Requirements (`FR-PUB`, `FR-AUTH`, `FR-DRV`, `FR-SHP`, `FR-MKT`, `FR-BKG`, `FR-TRK`, `FR-ADM`, `FR-RTN`, `FR-REV`, `FR-CMP`).
+   - Xác định Non-Functional Requirements (Bảo mật, Hiệu năng, Đồng thời, Khả dụng, Bảo trì) và 16 Business Rules (`BR-01`..`BR-16`), bao gồm ma trận chuyển trạng thái hợp lệ cho 9 trạng thái chuyến hàng.
+4. **Thiết kế Use Case** ([03-UseCase-Diagrams.md](Documentation/03-UseCase-Diagrams.md)):
+   - Xây dựng sơ đồ kế thừa Actor (`Generalization`), sơ đồ Use Case tổng quan và 6 sơ đồ chi tiết theo phân hệ thể hiện rõ quan hệ `Association`, `<<include>>`, `<<extend>>`.
+   - Đặc tả chi tiết 8 Use Case trọng yếu (Đăng ký, Đăng ký xe, Đăng chuyến, Lọc Marketplace, Nhận chuyến FCFS, Xem thông tin tài xế, Cập nhật vận chuyển, Admin kiểm duyệt).
+5. **Thiết kế Sơ đồ Hoạt động (Activity Diagrams)** ([04-Activity-Diagrams.md](Documentation/04-Activity-Diagrams.md)):
+   - Thiết kế 8 sơ đồ luồng hoạt động phân vai (Swimlane): Đăng ký tài xế, Đăng ký phương tiện, Đăng chuyến, Tìm kiếm chuyến, Nhận chuyến FCFS (chống trùng), Xem thông tin tài xế, Quản lý quá trình vận chuyển (9 trạng thái) và Admin kiểm duyệt.
+6. **Thiết kế Cơ sở dữ liệu SQL Server** ([05-Database-Design.md](Documentation/05-Database-Design.md)):
+   - Xây dựng ERD và đặc tả chi tiết **16 bảng nghiệp vụ**: đủ 13 bảng dự kiến (`AspNetUsers`, `Drivers`, `Shippers`, `Vehicles`, `VehicleTypes`, `DriverDocuments`, `Shipments`, `ShipmentRequirements`, `Bookings`, `ShipmentStatusHistories`, `Notifications`, `Reviews`, `Complaints`) và đề xuất bổ sung 3 bảng có giải thích lý do (`VehicleBodyTypes`, `LoadCapacities`, `AdminAuditLogs`).
+   - Tách độc lập thuộc tính loại xe, tải trọng, kiểu thùng, kích thước thùng và Container `20ft/40ft`; thiết kế `RowVersion` + Filtered Unique Index `UX_Bookings_Shipment_Active` chống nhận trùng; định nghĩa chiến lược `DeleteBehavior.Restrict` tránh lỗi Multiple Cascade Paths trên SQL Server.
+7. **Cấu trúc chức năng & Vấn đề kỹ thuật trước khi lập trình** ([06-Functional-Structure-And-Risks.md](Documentation/06-Functional-Structure-And-Risks.md)):
+   - Lập bản đồ phân rã `Areas / Controllers / Actions` kèm quyền truy cập Backend.
+   - Xác định 10 rủi ro/vấn đề trọng yếu cần xử lý trước khi code (`global.json` pin .NET 8, bảo mật Connection String qua `user-secrets`, Multiple Cascade Paths, Concurrency FCFS, Backend Vehicle Matching, bảo mật lưu trữ `DriverDocuments` ngoài `wwwroot`, chuẩn hóa Tỉnh/Thành phố, tạo Admin an toàn, đồng bộ hủy Booking, bảo mật SignalR).
+
+---
+
+## 5. Cấu trúc Thư mục Hiện tại
+
+```text
+DALN/
+├── Documentation/
+│   ├── 01-Project-Overview.md                  # Tổng quan, phân tích 3 vai trò, kiến trúc & UI/UX
+│   ├── 02-SRS.md                               # Đặc tả yêu cầu chức năng, phi chức năng & 16 Business Rules
+│   ├── 03-UseCase-Diagrams.md                  # Sơ đồ Use Case (Association/Include/Extend/Generalization)
+│   ├── 04-Activity-Diagrams.md                 # 8 sơ đồ Activity phân vai (Swimlane)
+│   ├── 05-Database-Design.md                   # ERD & đặc tả chi tiết 16 bảng SQL Server
+│   └── 06-Functional-Structure-And-Risks.md    # Cấu trúc Area/Controller & 10 vấn đề cần chốt
+└── README.md                                   # Tổng hợp thông tin dự án & tiến độ thực hiện
+```
+
+---
+
+## 6. Cách Xem Tài liệu
+
+- Mở thư mục dự án bằng **VS Code**, mở bất kỳ file `.md` nào trong `Documentation/` và nhấn `Ctrl + Shift + V` để xem bản Preview (cài extension **Markdown Preview Mermaid Support** hoặc dùng trình xem hỗ trợ Mermaid để hiển thị đầy đủ các sơ đồ).
