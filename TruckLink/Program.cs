@@ -50,6 +50,7 @@ builder.Services.ConfigureApplicationCookie(options =>
 });
 
 builder.Services.AddScoped<IFileStorageService, LocalFileStorageService>();
+builder.Services.AddScoped<IVehicleMatchingService, VehicleMatchingService>();
 
 builder.Services.AddControllersWithViews();
 

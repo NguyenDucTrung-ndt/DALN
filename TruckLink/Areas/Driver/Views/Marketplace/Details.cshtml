@@ -1,0 +1,148 @@
+@model MarketplaceShipmentDetailsViewModel
+@using TruckLink.Helpers
+@{
+    var s = Model.Shipment;
+    ViewData["Title"] = $"Chi tiết chuyến {s.ShipmentCode}";
+    var (badge, label) = ShipmentStatusHelper.GetBadge(s.Status);
+    var compatibleVehicles = Model.DriverVehicles.Where(x => x.IsCompatible).ToList();
+    var canAccept = s.Status == ShipmentStatus.Open
+                    && Model.DriverIsActive
+                    && Model.DriverVerificationStatus == AccountVerificationStatus.Verified
+                    && compatibleVehicles.Count > 0;
+}
+
+<div class="tl-card p-4 mb-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <div>
+            <div class="d-flex align-items-center gap-2 mb-1">
+                <h1 class="h4 fw-bold text-dark mb-0">@s.PickupProvince → @s.DeliveryProvince</h1>
+                <span class="badge @badge">@label</span>
+            </div>
+            <div class="small text-secondary">Mã chuyến: <strong>@s.ShipmentCode</strong> • Giá cước: <strong class="text-primary">@s.OfferedPrice.ToString("N0") VNĐ</strong></div>
+        </div>
+        <a class="btn btn-sm btn-tl-outline" asp-action="Index">Quay lại Marketplace</a>
+    </div>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-7">
+        <div class="tl-card p-4">
+            <h2 class="h5 fw-bold text-dark mb-3">Thông tin hàng hóa &amp; Yêu cầu vận chuyển</h2>
+            @if (!string.IsNullOrWhiteSpace(s.CargoImageUrl))
+            {
+                <img src="@s.CargoImageUrl" alt="Ảnh hàng hóa" class="img-fluid rounded border mb-3" style="max-height:240px;" />
+            }
+
+            <dl class="row small mb-0">
+                <dt class="col-sm-4 text-secondary">Tên hàng</dt>
+                <dd class="col-sm-8 fw-semibold">@s.CargoName</dd>
+
+                <dt class="col-sm-4 text-secondary">Loại hàng</dt>
+                <dd class="col-sm-8">@s.CargoType</dd>
+
+                <dt class="col-sm-4 text-secondary">Khối lượng / SL</dt>
+                <dd class="col-sm-8">
+                    @s.WeightTons.ToString("0.##") tấn
+                    @(s.Quantity.HasValue ? $"• {s.Quantity} {s.QuantityUnit}" : "")
+                    @(s.VolumeM3.HasValue ? $"• {s.VolumeM3:0.##} m³" : "")
+                </dd>
+
+                @if (!string.IsNullOrWhiteSpace(s.Description))
+                {
+                    <dt class="col-sm-4 text-secondary">Mô tả hàng</dt>
+                    <dd class="col-sm-8">@s.Description</dd>
+                }
+
+                <dt class="col-sm-4 text-secondary">Điểm bốc hàng</dt>
+                <dd class="col-sm-8">@s.PickupAddress, @s.PickupProvince (@s.PickupTime.ToString("dd/MM/yyyy HH:mm"))</dd>
+
+                <dt class="col-sm-4 text-secondary">Điểm giao hàng</dt>
+                <dd class="col-sm-8">@s.DeliveryAddress, @s.DeliveryProvince (Dự kiến: @s.ExpectedDeliveryTime.ToString("dd/MM/yyyy HH:mm"))</dd>
+
+                <dt class="col-sm-4 text-secondary">Yêu cầu phương tiện</dt>
+                <dd class="col-sm-8">
+                    @s.Requirement?.RequiredVehicleType.Name
+                    @(s.Requirement?.RequiredBodyType != null ? $"• Thùng {s.Requirement.RequiredBodyType.Name}" : "")
+                    • Tải trọng ≥ @s.Requirement?.MinPayloadTons.ToString("0.##") tấn
+                    @(s.Requirement?.RequiredContainerSizeFeet.HasValue == true ? $"• Container {s.Requirement.RequiredContainerSizeFeet} feet" : "")
+                </dd>
+
+                @if (!string.IsNullOrWhiteSpace(s.Requirement?.SpecialRequirements))
+                {
+                    <dt class="col-sm-4 text-secondary">Yêu cầu đặc biệt</dt>
+                    <dd class="col-sm-8">@s.Requirement.SpecialRequirements</dd>
+                }
+
+                @if (!string.IsNullOrWhiteSpace(s.Notes))
+                {
+                    <dt class="col-sm-4 text-secondary">Ghi chú chủ hàng</dt>
+                    <dd class="col-sm-8">@s.Notes</dd>
+                }
+            </dl>
+        </div>
+    </div>
+
+    <div class="col-lg-5">
+        <div class="tl-card p-4">
+            <h2 class="h5 fw-bold text-dark mb-3">Nhận chuyến hàng</h2>
+
+            @if (s.Status != ShipmentStatus.Open)
+            {
+                <div class="alert alert-secondary small mb-0">
+                    Chuyến hàng này hiện không còn ở trạng thái tìm tài xế.
+                </div>
+            }
+            else if (Model.DriverVerificationStatus != AccountVerificationStatus.Verified)
+            {
+                <div class="alert alert-warning small mb-0">
+                    Tài khoản tài xế của bạn chưa được Quản trị viên xác minh, chưa thể nhận chuyến.
+                </div>
+            }
+            else if (compatibleVehicles.Count > 0)
+            {
+                <form asp-area="Driver" asp-controller="Trips" asp-action="Accept" method="post">
+                    <input type="hidden" name="shipmentId" value="@s.Id" />
+                    <input type="hidden" name="rowVersionBase64" value="@Model.RowVersionBase64" />
+
+                    <div class="mb-3">
+                        <label class="form-label fw-medium small" for="vehicleId">Chọn phương tiện phù hợp</label>
+                        <select id="vehicleId" name="vehicleId" class="form-select tl-form-control" required>
+                            @foreach (var item in compatibleVehicles)
+                            {
+                                <option value="@item.Vehicle.Id">
+                                    @item.Vehicle.LicensePlate • @item.Vehicle.VehicleType.Name • @item.Vehicle.BodyType.Name (@item.Vehicle.PayloadCapacityTons.ToString("0.##")T)
+                                </option>
+                            }
+                        </select>
+                    </div>
+
+                    <div class="d-grid">
+                        <button type="submit" class="btn btn-tl-primary" data-loading-text="Đang xử lý nhận chuyến...">
+                            Nhận chuyến ngay
+                        </button>
+                    </div>
+                </form>
+            }
+            else
+            {
+                <div class="alert alert-warning small">
+                    Bạn chưa có phương tiện đã xác minh nào đáp ứng đủ điều kiện của chuyến hàng này.
+                </div>
+            }
+
+            @if (Model.DriverVehicles.Any(v => !v.IsCompatible))
+            {
+                <hr />
+                <div class="small fw-semibold text-dark mb-2">Xe không phù hợp yêu cầu:</div>
+                <ul class="list-unstyled small text-secondary mb-0 d-grid gap-2">
+                    @foreach (var item in Model.DriverVehicles.Where(v => !v.IsCompatible))
+                    {
+                        <li>
+                            <strong>@item.Vehicle.LicensePlate:</strong> @string.Join(" ", item.MismatchReasons)
+                        </li>
+                    }
+                </ul>
+            }
+        </div>
+    </div>
+</div>

@@ -34,7 +34,7 @@
 | **4** | Đăng ký, Đăng nhập, Đăng xuất & Phân quyền Identity (3 Roles) | **Hoàn thành** |
 | **5** | Phân hệ Driver: Dashboard, Hồ sơ, Giấy tờ & Quản lý đa phương tiện | **Hoàn thành** |
 | **6** | Phân hệ Shipper: Dashboard, Hồ sơ, Đăng chuyến & Quản lý chuyến | **Hoàn thành** |
-| **7** | Marketplace Tìm kiếm, Lọc đa tiêu chí & Matching xe cho Tài xế | Chưa triển khai |
+| **7** | Marketplace Tìm kiếm, Lọc đa tiêu chí & Matching xe cho Tài xế | **Hoàn thành** |
 | **8** | Nghiệp vụ Nhận chuyến FCFS, chống đồng thời & hiển thị thông tin tài xế | Chưa triển khai |
 | **9** | Quản lý quá trình vận chuyển (9 trạng thái, ảnh bàn giao, lịch sử) | Chưa triển khai |
 | **10** | Trang Quản trị Admin (Thống kê, Kiểm duyệt, Danh mục xe, Khiếu nại, Audit Log) | Chưa triển khai |
@@ -101,6 +101,11 @@
 
 1. **Shipper Dashboard & Hồ sơ (`Areas/Shipper`):** Thống kê 6 nhóm chỉ số chuyến từ SQL Server (Tổng chuyến, Đang tìm xe, Đã có tài xế, Đang vận chuyển, Hoàn thành, Đã hủy); cập nhật hồ sơ cá nhân/doanh nghiệp, MST, địa chỉ, SĐT và ảnh đại diện.
 2. **Đăng & Quản lý Chuyến hàng (`ShipmentsController`):** Biểu mẫu đăng chuyến đầy đủ 3 nhóm dữ liệu (Hàng hóa, Vận chuyển dùng danh mục 63 Tỉnh/Thành phố, Yêu cầu phương tiện tách độc lập + Container 20ft/40ft/45ft); lọc theo trạng thái, ngày và từ khóa có phân trang; sửa khi còn `Open`, hủy kèm lý do; bảo mật ẩn thông tin tài xế khi chưa nhận chuyến và kiểm soát quyền sở hữu (`10/10` test passed).
+
+### Giai đoạn 7 – Marketplace Tìm kiếm & Lọc Chuyến cho Tài xế (Hoàn thành)
+
+1. **Dịch vụ Matching Phương tiện (`IVehicleMatchingService`):** Đối chiếu tại tầng Backend theo loại xe, kiểu thùng, tải trọng tối thiểu, Container (20ft/40ft/45ft) và kích thước/thể tích thùng; dịch bộ lọc thành SQL `EXISTS` subquery hiệu năng cao.
+2. **Marketplace (`Areas/Driver/MarketplaceController`):** Hiển thị chuyến `Open` phân trang server-side; lọc đa tiêu chí (Tỉnh đi/đến, loại xe, kiểu thùng, tải trọng, giá cước, ngày lấy hàng, loại hàng, lọc theo xe đã duyệt); sắp xếp theo giá/ngày đăng/ngày lấy; chi tiết chuyến đánh giá mức tương thích từng xe (`10/10` test passed).
 
 ---
 

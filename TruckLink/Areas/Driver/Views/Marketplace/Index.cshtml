@@ -1,0 +1,188 @@
+@model MarketplaceFilterViewModel
+@{
+    ViewData["Title"] = "Tìm chuyến hàng (Marketplace)";
+}
+
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2 mb-3">
+    <div>
+        <h1 class="h4 fw-bold text-dark mb-1">Sàn chuyến hàng TruckLink</h1>
+        <p class="text-secondary small mb-0">
+            Hiển thị các chuyến đang tìm tài xế. Hệ thống đối chiếu tương thích phương tiện trực tiếp tại Backend.
+        </p>
+    </div>
+    <span class="badge bg-primary bg-opacity-10 text-primary px-3 py-2">@Model.TotalCount chuyến đang mở</span>
+</div>
+
+@if (Model.DriverVerificationStatus != AccountVerificationStatus.Verified || Model.VerifiedVehicleCount == 0)
+{
+    <div class="alert alert-warning small mb-3">
+        Bạn hiện có thể xem chuyến hàng, nhưng chỉ tài xế <strong>Đã xác minh</strong> và sở hữu ít nhất <strong>1 phương tiện Đã xác minh</strong> mới có thể nhấn Nhận chuyến.
+    </div>
+}
+
+<!-- Bộ lọc đa tiêu chí -->
+<div class="tl-card p-3 p-md-4 mb-4">
+    <form method="get" class="row g-2 align-items-end">
+        <div class="col-6 col-md-3">
+            <label class="form-label small fw-medium" for="PickupProvince">Điểm đi (Tỉnh/TP)</label>
+            <select id="PickupProvince" name="PickupProvince" asp-items="Model.Provinces" class="form-select tl-form-control">
+                <option value="">-- Tất cả điểm đi --</option>
+            </select>
+        </div>
+
+        <div class="col-6 col-md-3">
+            <label class="form-label small fw-medium" for="DeliveryProvince">Điểm đến (Tỉnh/TP)</label>
+            <select id="DeliveryProvince" name="DeliveryProvince" asp-items="Model.Provinces" class="form-select tl-form-control">
+                <option value="">-- Tất cả điểm đến --</option>
+            </select>
+        </div>
+
+        <div class="col-6 col-md-3">
+            <label class="form-label small fw-medium" for="VehicleTypeId">Loại xe</label>
+            <select id="VehicleTypeId" name="VehicleTypeId" asp-items="Model.VehicleTypes" class="form-select tl-form-control">
+                <option value="">-- Tất cả loại xe --</option>
+            </select>
+        </div>
+
+        <div class="col-6 col-md-3">
+            <label class="form-label small fw-medium" for="BodyTypeId">Kiểu thùng</label>
+            <select id="BodyTypeId" name="BodyTypeId" asp-items="Model.BodyTypes" class="form-select tl-form-control">
+                <option value="">-- Tất cả kiểu thùng --</option>
+            </select>
+        </div>
+
+        <div class="col-6 col-md-2">
+            <label class="form-label small fw-medium" for="MinPayloadTons">Tải trọng từ (tấn)</label>
+            <input id="MinPayloadTons" name="MinPayloadTons" value="@Model.MinPayloadTons" type="number" step="0.5" class="form-control tl-form-control" />
+        </div>
+
+        <div class="col-6 col-md-2">
+            <label class="form-label small fw-medium" for="MaxPayloadTons">Đến (tấn)</label>
+            <input id="MaxPayloadTons" name="MaxPayloadTons" value="@Model.MaxPayloadTons" type="number" step="0.5" class="form-control tl-form-control" />
+        </div>
+
+        <div class="col-6 col-md-2">
+            <label class="form-label small fw-medium" for="MinPrice">Giá từ (VNĐ)</label>
+            <input id="MinPrice" name="MinPrice" value="@Model.MinPrice" type="number" step="100000" class="form-control tl-form-control" />
+        </div>
+
+        <div class="col-6 col-md-2">
+            <label class="form-label small fw-medium" for="PickupDate">Ngày lấy hàng</label>
+            <input id="PickupDate" name="PickupDate" value="@(Model.PickupDate?.ToString("yyyy-MM-dd"))" type="date" class="form-control tl-form-control" />
+        </div>
+
+        <div class="col-6 col-md-2">
+            <label class="form-label small fw-medium" for="CargoType">Loại hàng</label>
+            <select id="CargoType" name="CargoType" asp-items="Model.CargoTypes" class="form-select tl-form-control">
+                <option value="">-- Tất cả --</option>
+            </select>
+        </div>
+
+        <div class="col-6 col-md-2">
+            <label class="form-label small fw-medium" for="SortBy">Sắp xếp</label>
+            <select id="SortBy" name="SortBy" class="form-select tl-form-control">
+                <option value="newest" selected="@(Model.SortBy == "newest")">Mới đăng nhất</option>
+                <option value="price_desc" selected="@(Model.SortBy == "price_desc")">Giá cước cao → thấp</option>
+                <option value="price_asc" selected="@(Model.SortBy == "price_asc")">Giá cước thấp → cao</option>
+                <option value="pickup_asc" selected="@(Model.SortBy == "pickup_asc")">Lấy hàng sớm nhất</option>
+            </select>
+        </div>
+
+        <div class="col-md-5">
+            <label class="form-label small fw-medium" for="SelectedVehicleId">Lọc theo xe cụ thể của bạn</label>
+            <select id="SelectedVehicleId" name="SelectedVehicleId" asp-items="Model.MyVerifiedVehicles" class="form-select tl-form-control">
+                <option value="">-- Không chọn xe cụ thể --</option>
+            </select>
+        </div>
+
+        <div class="col-md-4">
+            <div class="form-check mb-2">
+                <input class="form-check-input" type="checkbox" id="OnlyCompatibleWithMyVehicles" name="OnlyCompatibleWithMyVehicles"
+                       value="true" checked="@Model.OnlyCompatibleWithMyVehicles" />
+                <label class="form-check-label small fw-medium" for="OnlyCompatibleWithMyVehicles">
+                    Chỉ hiện chuyến phù hợp với xe đã duyệt của tôi
+                </label>
+            </div>
+        </div>
+
+        <div class="col-md-3 d-flex gap-2">
+            <button type="submit" class="btn btn-tl-primary flex-grow-1">Tìm chuyến</button>
+            <a asp-action="Index" class="btn btn-tl-outline">Đặt lại</a>
+        </div>
+    </form>
+</div>
+
+@if (Model.Items.Count == 0)
+{
+    <div class="tl-card p-5 text-center">
+        <h2 class="h5 fw-bold text-dark mb-2">Không tìm thấy chuyến hàng phù hợp</h2>
+        <p class="text-secondary small mb-3">
+            Thử mở rộng phạm vi tỉnh/thành, điều chỉnh mức tải trọng hoặc đặt lại bộ lọc để xem toàn bộ chuyến đang mở.
+        </p>
+        <a asp-action="Index" class="btn btn-tl-primary btn-sm">Xem tất cả chuyến đang mở</a>
+    </div>
+}
+else
+{
+    <div class="row g-3">
+        @foreach (var s in Model.Items)
+        {
+            <div class="col-md-6 col-xl-4">
+                <div class="tl-card p-4 h-100 d-flex flex-column justify-content-between">
+                    <div>
+                        <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+                            <span class="badge bg-primary bg-opacity-10 text-primary">@s.ShipmentCode</span>
+                            <span class="fw-bold text-primary fs-6">@s.OfferedPrice.ToString("N0") đ</span>
+                        </div>
+
+                        <h2 class="h5 fw-bold text-dark mb-2">@s.PickupProvince → @s.DeliveryProvince</h2>
+
+                        <div class="small text-secondary d-grid gap-1 mb-3">
+                            <div><strong>Hàng hóa:</strong> @s.CargoName (@s.CargoType)</div>
+                            <div><strong>Khối lượng:</strong> @s.WeightTons.ToString("0.##") tấn</div>
+                            <div>
+                                <strong>Yêu cầu xe:</strong> @s.Requirement?.RequiredVehicleType.Name
+                                @(s.Requirement?.RequiredBodyType != null ? $"• {s.Requirement.RequiredBodyType.Name}" : "")
+                                (≥ @s.Requirement?.MinPayloadTons.ToString("0.##") tấn)
+                                @(s.Requirement?.RequiredContainerSizeFeet.HasValue == true ? $"• Container {s.Requirement.RequiredContainerSizeFeet}ft" : "")
+                            </div>
+                            <div><strong>Lấy hàng:</strong> @s.PickupTime.ToString("dd/MM/yyyy HH:mm")</div>
+                            <div><strong>Ngày đăng:</strong> @s.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy")</div>
+                        </div>
+                    </div>
+
+                    <div class="d-grid pt-2 border-top">
+                        <a class="btn btn-tl-primary" asp-action="Details" asp-route-id="@s.Id">Xem chi tiết &amp; Nhận chuyến</a>
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+
+    @if (Model.TotalPages > 1)
+    {
+        <nav class="mt-4" aria-label="Phân trang Marketplace">
+            <ul class="pagination justify-content-center mb-0">
+                @for (var p = 1; p <= Model.TotalPages; p++)
+                {
+                    <li class="page-item @(p == Model.Page ? "active" : "")">
+                        <a class="page-link" asp-action="Index"
+                           asp-route-Page="@p"
+                           asp-route-PickupProvince="@Model.PickupProvince"
+                           asp-route-DeliveryProvince="@Model.DeliveryProvince"
+                           asp-route-VehicleTypeId="@Model.VehicleTypeId"
+                           asp-route-BodyTypeId="@Model.BodyTypeId"
+                           asp-route-MinPayloadTons="@Model.MinPayloadTons"
+                           asp-route-MaxPayloadTons="@Model.MaxPayloadTons"
+                           asp-route-MinPrice="@Model.MinPrice"
+                           asp-route-PickupDate="@(Model.PickupDate?.ToString("yyyy-MM-dd"))"
+                           asp-route-CargoType="@Model.CargoType"
+                           asp-route-SelectedVehicleId="@Model.SelectedVehicleId"
+                           asp-route-OnlyCompatibleWithMyVehicles="@Model.OnlyCompatibleWithMyVehicles"
+                           asp-route-SortBy="@Model.SortBy">@p</a>
+                    </li>
+                }
+            </ul>
+        </nav>
+    }
+}
