@@ -1,11 +1,187 @@
+@model AdminDashboardViewModel
+@using System.Text.Json
 @{
-    ViewData["Title"] = "Dashboard Quản trị";
+    ViewData["Title"] = "Dashboard Quản trị Hệ thống";
+    var dailyLabelsJson = JsonSerializer.Serialize(Model.DailyLabels);
+    var dailyCountsJson = JsonSerializer.Serialize(Model.DailyShipmentCounts);
+    var statusLabelsJson = JsonSerializer.Serialize(Model.StatusLabels);
+    var statusCountsJson = JsonSerializer.Serialize(Model.StatusCounts);
 }
 
-<div class="tl-card p-4">
-    <span class="tl-service-tag">Phân hệ Quản trị (Admin)</span>
-    <h1 class="h4 fw-bold text-dark mb-2">Xin chào, @User.Identity?.Name</h1>
-    <p class="text-secondary mb-0">
-        Bạn đã đăng nhập thành công với quyền <strong>Admin</strong>. Các công cụ kiểm duyệt tài khoản, phương tiện, chuyến hàng và khiếu nại sẽ được kích hoạt ở Giai đoạn 10.
-    </p>
+<!-- 8 KPI + Khiếu nại -->
+<div class="row g-3 mb-4">
+    <div class="col-6 col-md-3">
+        <div class="tl-kpi-card">
+            <div class="tl-kpi-label mb-1">Tổng tài xế</div>
+            <div class="tl-kpi-value">@Model.TotalDrivers</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="tl-kpi-card">
+            <div class="tl-kpi-label mb-1">Tổng chủ hàng</div>
+            <div class="tl-kpi-value">@Model.TotalShippers</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="tl-kpi-card">
+            <div class="tl-kpi-label mb-1">Tổng phương tiện</div>
+            <div class="tl-kpi-value">@Model.TotalVehicles</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="tl-kpi-card">
+            <div class="tl-kpi-label mb-1">Tổng chuyến hàng</div>
+            <div class="tl-kpi-value">@Model.TotalShipments</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="tl-kpi-card">
+            <div class="tl-kpi-label mb-1">Đang tìm tài xế</div>
+            <div class="tl-kpi-value text-primary">@Model.OpenShipments</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="tl-kpi-card">
+            <div class="tl-kpi-label mb-1">Đang vận chuyển</div>
+            <div class="tl-kpi-value text-info">@Model.InTransitShipments</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="tl-kpi-card">
+            <div class="tl-kpi-label mb-1">Chuyến hoàn thành</div>
+            <div class="tl-kpi-value text-success">@Model.CompletedShipments</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="tl-kpi-card">
+            <div class="tl-kpi-label mb-1">Chờ xác minh (TK + Xe)</div>
+            <div class="tl-kpi-value text-warning">@Model.PendingVerifications</div>
+            <div class="small text-secondary mt-1">Khiếu nại mở: <strong>@Model.OpenComplaints</strong></div>
+        </div>
+    </div>
 </div>
+
+<!-- Biểu đồ thống kê theo thời gian & trạng thái -->
+<div class="row g-4 mb-4">
+    <div class="col-lg-8">
+        <div class="tl-card p-4 h-100">
+            <h2 class="h5 fw-bold text-dark mb-3">Chuyến hàng đăng mới (14 ngày gần nhất)</h2>
+            <div style="position: relative; height: 260px;">
+                <canvas id="dailyShipmentsChart"></canvas>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-4">
+        <div class="tl-card p-4 h-100">
+            <h2 class="h5 fw-bold text-dark mb-3">Phân bố trạng thái chuyến</h2>
+            <div style="position: relative; height: 260px;">
+                <canvas id="statusDistributionChart"></canvas>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Danh sách chờ duyệt nhanh -->
+<div class="row g-4">
+    <div class="col-lg-6">
+        <div class="tl-card p-4 h-100">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h2 class="h5 fw-bold text-dark mb-0">Tài xế chờ xác minh</h2>
+                <a class="small fw-semibold text-decoration-none" asp-controller="Drivers" asp-action="Index">Xem tất cả</a>
+            </div>
+            @if (Model.PendingDrivers.Count == 0)
+            {
+                <p class="small text-secondary mb-0">Không có tài xế nào đang chờ duyệt.</p>
+            }
+            else
+            {
+                <div class="list-group list-group-flush small">
+                    @foreach (var d in Model.PendingDrivers)
+                    {
+                        <div class="list-group-item px-0 d-flex justify-content-between align-items-center">
+                            <div>
+                                <div class="fw-semibold">@d.User.FullName</div>
+                                <div class="text-secondary">@d.User.Email • @d.User.PhoneNumber</div>
+                            </div>
+                            <a class="btn btn-sm btn-outline-primary" asp-controller="Drivers" asp-action="Details" asp-route-id="@d.Id">Kiểm duyệt</a>
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+    </div>
+
+    <div class="col-lg-6">
+        <div class="tl-card p-4 h-100">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h2 class="h5 fw-bold text-dark mb-0">Phương tiện chờ xác minh</h2>
+                <a class="small fw-semibold text-decoration-none" asp-controller="Vehicles" asp-action="Index">Xem tất cả</a>
+            </div>
+            @if (Model.PendingVehicles.Count == 0)
+            {
+                <p class="small text-secondary mb-0">Không có phương tiện nào đang chờ duyệt.</p>
+            }
+            else
+            {
+                <div class="list-group list-group-flush small">
+                    @foreach (var v in Model.PendingVehicles)
+                    {
+                        <div class="list-group-item px-0 d-flex justify-content-between align-items-center">
+                            <div>
+                                <div class="fw-semibold">@v.LicensePlate • @v.VehicleType.Name (@v.BodyType.Name)</div>
+                                <div class="text-secondary">Chủ xe: @v.Driver.User.FullName</div>
+                            </div>
+                            <a class="btn btn-sm btn-outline-primary" asp-controller="Vehicles" asp-action="Details" asp-route-id="@v.Id">Kiểm duyệt</a>
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="~/lib/chartjs/chart.umd.min.js"></script>
+    <script>
+        (function () {
+            if (typeof Chart === "undefined") return;
+            var dailyCtx = document.getElementById("dailyShipmentsChart");
+            if (dailyCtx) {
+                new Chart(dailyCtx, {
+                    type: "bar",
+                    data: {
+                        labels: @Html.Raw(dailyLabelsJson),
+                        datasets: [{
+                            label: "Số chuyến đăng",
+                            data: @Html.Raw(dailyCountsJson),
+                            backgroundColor: "#1D5FD6",
+                            borderRadius: 6
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        scales: { y: { beginAtZero: true, ticks: { precision: 0 } } }
+                    }
+                });
+            }
+
+            var statusCtx = document.getElementById("statusDistributionChart");
+            var statusLabels = @Html.Raw(statusLabelsJson);
+            var statusCounts = @Html.Raw(statusCountsJson);
+            if (statusCtx && statusLabels.length > 0) {
+                new Chart(statusCtx, {
+                    type: "doughnut",
+                    data: {
+                        labels: statusLabels,
+                        datasets: [{
+                            data: statusCounts,
+                            backgroundColor: ["#1D5FD6", "#0EA5E9", "#F59E0B", "#10B981", "#0B1F3A", "#64748B", "#EF4444"]
+                        }]
+                    },
+                    options: { responsive: true, maintainAspectRatio: false }
+                });
+            }
+        })();
+    </script>
+}

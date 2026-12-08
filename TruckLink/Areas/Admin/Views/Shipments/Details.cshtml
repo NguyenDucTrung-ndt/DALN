@@ -1,0 +1,85 @@
+@model Shipment
+@using TruckLink.Helpers
+@{
+    ViewData["Title"] = $"Giám sát chuyến {Model.ShipmentCode}";
+    var (b, l) = ShipmentStatusHelper.GetBadge(Model.Status);
+}
+
+<div class="tl-card p-4 mb-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <div>
+            <h1 class="h4 fw-bold text-dark mb-1">@Model.ShipmentCode • @Model.PickupProvince → @Model.DeliveryProvince</h1>
+            <span class="badge @b">@l</span>
+        </div>
+        <div class="d-flex gap-2">
+            @if (Model.Status != ShipmentStatus.Completed && Model.Status != ShipmentStatus.Cancelled)
+            {
+                <button type="button" class="btn btn-sm btn-danger" data-bs-toggle="modal" data-bs-target="#forceCancelModal">Hủy / Khóa chuyến</button>
+            }
+            <a class="btn btn-sm btn-tl-outline" asp-action="Index">Danh sách</a>
+        </div>
+    </div>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-6">
+        <div class="tl-card p-4 mb-4">
+            <h2 class="h5 fw-bold text-dark mb-3">Thông tin các bên</h2>
+            <dl class="row small mb-0">
+                <dt class="col-sm-4 text-secondary">Chủ hàng</dt>
+                <dd class="col-sm-8">@(Model.Shipper.CompanyName ?? Model.Shipper.User.FullName) (@Model.Shipper.ContactPhone)</dd>
+                <dt class="col-sm-4 text-secondary">Tài xế</dt>
+                <dd class="col-sm-8">@(Model.AssignedDriver != null ? $"{Model.AssignedDriver.User.FullName} ({Model.AssignedDriver.User.PhoneNumber})" : "Chưa có tài xế")</dd>
+                <dt class="col-sm-4 text-secondary">Xe thực hiện</dt>
+                <dd class="col-sm-8">@(Model.AssignedVehicle != null ? $"{Model.AssignedVehicle.LicensePlate} ({Model.AssignedVehicle.VehicleType.Name})" : "-")</dd>
+                <dt class="col-sm-4 text-secondary">Hàng hóa</dt>
+                <dd class="col-sm-8">@Model.CargoName (@Model.WeightTons.ToString("0.##") tấn)</dd>
+                <dt class="col-sm-4 text-secondary">Giá cước</dt>
+                <dd class="col-sm-8 fw-bold text-primary">@Model.OfferedPrice.ToString("N0") VNĐ</dd>
+            </dl>
+        </div>
+    </div>
+    <div class="col-lg-6">
+        <div class="tl-card p-4">
+            <h2 class="h5 fw-bold text-dark mb-3">Lịch sử thay đổi trạng thái</h2>
+            <div class="list-group list-group-flush small">
+                @foreach (var h in Model.StatusHistories)
+                {
+                    var (hb, hl) = ShipmentStatusHelper.GetBadge(h.NewStatus);
+                    <div class="list-group-item px-0">
+                        <div class="d-flex justify-content-between">
+                            <span class="badge @hb">@hl</span>
+                            <span class="text-secondary">@h.ChangedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</span>
+                        </div>
+                        <div class="mt-1">@h.Note</div>
+                        <div class="text-secondary">Thực hiện: @h.ChangedByUser.FullName</div>
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+</div>
+
+@if (Model.Status != ShipmentStatus.Completed && Model.Status != ShipmentStatus.Cancelled)
+{
+    <div class="modal fade" id="forceCancelModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <form asp-action="ForceCancel" asp-route-id="@Model.Id" method="post">
+                    <div class="modal-header">
+                        <h5 class="modal-title fw-bold">Hủy chuyến @Model.ShipmentCode</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+                    </div>
+                    <div class="modal-body">
+                        <label class="form-label small fw-medium" for="reason">Căn cứ / Lý do hủy <span class="text-danger">*</span></label>
+                        <textarea id="reason" name="reason" rows="3" class="form-control" required></textarea>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-sm btn-tl-outline" data-bs-dismiss="modal">Đóng</button>
+                        <button type="submit" class="btn btn-sm btn-danger">Xác nhận hủy</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+}

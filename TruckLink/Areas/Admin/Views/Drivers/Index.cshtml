@@ -1,0 +1,73 @@
+@model IReadOnlyList<Driver>
+@{
+    ViewData["Title"] = "Quản lý Tài xế";
+    var keyword = ViewBag.Keyword as string;
+    var status = ViewBag.Status as AccountVerificationStatus?;
+}
+
+<h1 class="h4 fw-bold text-dark mb-3">Danh sách Tài xế</h1>
+
+<div class="tl-card p-3 mb-4">
+    <form method="get" class="row g-2 align-items-end">
+        <div class="col-md-5">
+            <label class="form-label small fw-medium" for="keyword">Tìm kiếm</label>
+            <input id="keyword" name="keyword" value="@keyword" class="form-control tl-form-control" placeholder="Họ tên, email hoặc số điện thoại" />
+        </div>
+        <div class="col-md-4">
+            <label class="form-label small fw-medium" for="status">Trạng thái</label>
+            <select id="status" name="status" class="form-select tl-form-control">
+                <option value="">-- Tất cả --</option>
+                <option value="0" selected="@(status == AccountVerificationStatus.Pending)">Chờ xác minh</option>
+                <option value="1" selected="@(status == AccountVerificationStatus.Verified)">Đã xác minh</option>
+                <option value="2" selected="@(status == AccountVerificationStatus.Rejected)">Bị từ chối</option>
+                <option value="3" selected="@(status == AccountVerificationStatus.Suspended)">Đang khóa</option>
+            </select>
+        </div>
+        <div class="col-md-3 d-flex gap-2">
+            <button type="submit" class="btn btn-tl-primary flex-grow-1">Lọc</button>
+            <a asp-action="Index" class="btn btn-tl-outline">Xóa</a>
+        </div>
+    </form>
+</div>
+
+<div class="tl-card p-3">
+    <div class="table-responsive">
+        <table class="table align-middle mb-0">
+            <thead class="table-light small">
+                <tr>
+                    <th>Tài xế</th>
+                    <th>Email / SĐT</th>
+                    <th>Số xe</th>
+                    <th>Xác minh</th>
+                    <th>Trạng thái TK</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody class="small">
+                @foreach (var d in Model)
+                {
+                    var (badge, label) = d.VerificationStatus switch
+                    {
+                        AccountVerificationStatus.Verified => ("bg-success", "Đã xác minh"),
+                        AccountVerificationStatus.Rejected => ("bg-danger", "Từ chối"),
+                        AccountVerificationStatus.Suspended => ("bg-dark", "Bị khóa"),
+                        _ => ("bg-warning text-dark", "Chờ duyệt")
+                    };
+                    <tr>
+                        <td class="fw-semibold">@d.User.FullName</td>
+                        <td>
+                            <div>@d.User.Email</div>
+                            <div class="text-secondary">@d.User.PhoneNumber</div>
+                        </td>
+                        <td>@d.Vehicles.Count</td>
+                        <td><span class="badge @badge">@label</span></td>
+                        <td>@(d.User.IsActive ? "Hoạt động" : "Đang khóa")</td>
+                        <td class="text-end">
+                            <a class="btn btn-sm btn-outline-primary" asp-action="Details" asp-route-id="@d.Id">Kiểm tra</a>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>

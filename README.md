@@ -37,7 +37,7 @@
 | **7** | Marketplace Tìm kiếm, Lọc đa tiêu chí & Matching xe cho Tài xế | **Hoàn thành** |
 | **8** | Nghiệp vụ Nhận chuyến FCFS, chống đồng thời & hiển thị thông tin tài xế | **Hoàn thành** |
 | **9** | Quản lý quá trình vận chuyển (9 trạng thái, ảnh bàn giao, lịch sử) | **Hoàn thành** |
-| **10** | Trang Quản trị Admin (Thống kê, Kiểm duyệt, Danh mục xe, Khiếu nại, Audit Log) | Chưa triển khai |
+| **10** | Trang Quản trị Admin (Thống kê, Kiểm duyệt, Danh mục xe, Khiếu nại, Audit Log) | **Hoàn thành** |
 | **11** | SignalR thời gian thực, Hoàn thiện UI/UX, Kiểm thử, Bảo mật, Tối ưu & Triển khai | Chưa triển khai |
 
 ---
@@ -116,6 +116,11 @@
 
 1. **Dịch vụ Vòng đời 9 Trạng thái (`IShipmentLifecycleService`):** Áp đặt chặt chẽ ma trận chuyển trạng thái hợp lệ (`Open → Assigned → GoingToPickup → PickedUp → InTransit → Delivered → Completed`, `Cancelled`, `Disputed`), chặn nhảy cóc và chặn hoàn thành khi chưa giao hàng.
 2. **Thao tác Tài xế & Chủ hàng:** Tài xế cập nhật từng chặng trên giao diện tối ưu điện thoại kèm tải ảnh xác nhận và ghi chú; Chủ hàng xem lịch sử trạng thái/ảnh minh chứng, xác nhận hoàn thành (cập nhật `Booking = Completed`, tăng `CompletedTripsCount`), đánh giá 1–5 sao (`ReviewsController`) và gửi khiếu nại (`ComplaintsController`) (`14/14` test passed).
+
+### Giai đoạn 10 – Trang Quản trị Admin (Hoàn thành)
+
+1. **Dashboard & Biểu đồ (`Areas/Admin/DashboardController`):** Hiển thị 8 chỉ số KPI từ SQL Server kèm biểu đồ 14 ngày gần nhất và cơ cấu trạng thái chuyến bằng Chart.js cục bộ (`chart.umd.min.js`).
+2. **Kiểm duyệt & Giám sát Toàn sàn:** Quản lý/Duyệt/Từ chối/Khóa Tài xế, Chủ hàng, Phương tiện; CRUD bật/tắt danh mục `VehicleTypes`, `VehicleBodyTypes`, `LoadCapacities`; giám sát & hủy chuyến vi phạm; xử lý khiếu nại và chốt tranh chấp `Disputed`; lưu vết đầy đủ vào `AdminAuditLogs` (`15/15` test passed).
 
 ---
 

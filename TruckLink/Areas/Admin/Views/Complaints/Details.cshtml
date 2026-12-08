@@ -1,0 +1,77 @@
+@model Complaint
+@{
+    ViewData["Title"] = $"Xử lý khiếu nại #{Model.Id}";
+}
+
+<div class="tl-card p-4 mb-4">
+    <div class="d-flex justify-content-between align-items-center">
+        <div>
+            <h1 class="h4 fw-bold text-dark mb-1">Khiếu nại #@Model.Id: @Model.Title</h1>
+            <div class="small text-secondary">Chuyến: <strong>@Model.Shipment.ShipmentCode</strong> • Trạng thái chuyến: <strong>@Model.Shipment.Status</strong></div>
+        </div>
+        <a class="btn btn-sm btn-tl-outline" asp-action="Index">Danh sách</a>
+    </div>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-6">
+        <div class="tl-card p-4">
+            <h2 class="h5 fw-bold text-dark mb-3">Nội dung &amp; Bằng chứng</h2>
+            <dl class="row small mb-0">
+                <dt class="col-sm-4 text-secondary">Người gửi</dt>
+                <dd class="col-sm-8">@Model.ReporterUser.FullName (@Model.ReporterUser.Email)</dd>
+                <dt class="col-sm-4 text-secondary">Bên liên quan</dt>
+                <dd class="col-sm-8">@(Model.AgainstUser?.FullName ?? "-")</dd>
+                <dt class="col-sm-4 text-secondary">Danh mục</dt>
+                <dd class="col-sm-8">@Model.Category</dd>
+                <dt class="col-sm-4 text-secondary">Mô tả</dt>
+                <dd class="col-sm-8">@Model.Description</dd>
+                @if (!string.IsNullOrWhiteSpace(Model.EvidenceImageUrl))
+                {
+                    <dt class="col-sm-4 text-secondary">Ảnh bằng chứng</dt>
+                    <dd class="col-sm-8"><a href="@Model.EvidenceImageUrl" target="_blank">Xem ảnh đính kèm</a></dd>
+                }
+                @if (!string.IsNullOrWhiteSpace(Model.ResolutionNote))
+                {
+                    <dt class="col-sm-4 text-secondary">Kết quả xử lý</dt>
+                    <dd class="col-sm-8 fw-semibold">@Model.ResolutionNote</dd>
+                }
+            </dl>
+        </div>
+    </div>
+
+    <div class="col-lg-6">
+        <div class="tl-card p-4">
+            <h2 class="h5 fw-bold text-dark mb-3">Cập nhật kết quả xử lý</h2>
+            <form asp-action="Resolve" asp-route-id="@Model.Id" method="post">
+                <div class="mb-3">
+                    <label class="form-label small fw-medium" for="newStatus">Trạng thái khiếu nại</label>
+                    <select id="newStatus" name="newStatus" class="form-select tl-form-control">
+                        <option value="@((byte)ComplaintStatus.Investigating)">Đang kiểm tra xác minh</option>
+                        <option value="@((byte)ComplaintStatus.Resolved)" selected>Đã giải quyết</option>
+                        <option value="@((byte)ComplaintStatus.Rejected)">Từ chối khiếu nại</option>
+                    </select>
+                </div>
+
+                @if (Model.Shipment.Status == ShipmentStatus.Disputed)
+                {
+                    <div class="mb-3">
+                        <label class="form-label small fw-medium" for="finalShipmentStatus">Chốt trạng thái chuyến đang tranh chấp</label>
+                        <select id="finalShipmentStatus" name="finalShipmentStatus" class="form-select tl-form-control">
+                            <option value="">-- Giữ nguyên Disputed (chưa chốt) --</option>
+                            <option value="@((byte)ShipmentStatus.Completed)">Hoàn thành chuyến (Completed)</option>
+                            <option value="@((byte)ShipmentStatus.Cancelled)">Hủy chuyến (Cancelled)</option>
+                        </select>
+                    </div>
+                }
+
+                <div class="mb-3">
+                    <label class="form-label small fw-medium" for="resolutionNote">Ghi chú kết quả xử lý <span class="text-danger">*</span></label>
+                    <textarea id="resolutionNote" name="resolutionNote" rows="3" class="form-control" required placeholder="Ghi rõ căn cứ và kết luận xử lý..."></textarea>
+                </div>
+
+                <button type="submit" class="btn btn-tl-primary">Lưu kết quả xử lý</button>
+            </form>
+        </div>
+    </div>
+</div>
