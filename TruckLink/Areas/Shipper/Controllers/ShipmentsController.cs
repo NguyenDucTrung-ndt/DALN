@@ -19,15 +19,21 @@ public class ShipmentsController : Controller
     private readonly ApplicationDbContext _dbContext;
     private readonly IFileStorageService _fileStorageService;
     private readonly IShipmentLifecycleService _lifecycleService;
+    private readonly IVehicleMatchingService _matchingService;
+    private readonly INotificationService _notificationService;
 
     public ShipmentsController(
         ApplicationDbContext dbContext,
         IFileStorageService fileStorageService,
-        IShipmentLifecycleService lifecycleService)
+        IShipmentLifecycleService lifecycleService,
+        IVehicleMatchingService matchingService,
+        INotificationService notificationService)
     {
         _dbContext = dbContext;
         _fileStorageService = fileStorageService;
         _lifecycleService = lifecycleService;
+        _matchingService = matchingService;
+        _notificationService = notificationService;
     }
 
     public async Task<IActionResult> Index([FromQuery] ShipperShipmentFilterViewModel filter)
@@ -196,6 +202,22 @@ public class ShipmentsController : Controller
             _dbContext.Shipments.Add(shipment);
             await _dbContext.SaveChangesAsync();
             await transaction.CommitAsync();
+
+            if (shipment.Requirement != null)
+            {
+                var matchingDriverUserIds = await _matchingService.FindMatchingDriverUserIdsAsync(shipment.Requirement);
+                if (matchingDriverUserIds.Count > 0)
+                {
+                    await _notificationService.CreateBatchAsync(
+                        matchingDriverUserIds,
+                        $"Có chuyến mới phù hợp: {shipment.PickupProvince} → {shipment.DeliveryProvince}",
+                        $"{shipment.CargoName} ({shipment.WeightTons:0.##} tấn) • Giá cước {shipment.OfferedPrice:N0} VNĐ.",
+                        NotificationType.NewShipment,
+                        nameof(Shipment),
+                        shipment.Id,
+                        $"/Driver/Marketplace/Details/{shipment.Id}");
+                }
+            }
 
             TempData["SuccessMessage"] = $"Đã đăng chuyến hàng {shipment.ShipmentCode} thành công.";
             return RedirectToAction(nameof(Details), new { id = shipment.Id });

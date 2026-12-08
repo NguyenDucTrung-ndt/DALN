@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using TruckLink.Data;
+using TruckLink.Hubs;
 using TruckLink.Models.Entities;
 using TruckLink.Services.Implementations;
 using TruckLink.Services.Interfaces;
@@ -56,6 +57,7 @@ builder.Services.AddScoped<IBookingService, BookingService>();
 builder.Services.AddScoped<IShipmentLifecycleService, ShipmentLifecycleService>();
 builder.Services.AddScoped<IAuditLogService, AuditLogService>();
 
+builder.Services.AddSignalR();
 builder.Services.AddControllersWithViews();
 
 var app = builder.Build();
@@ -81,6 +83,8 @@ app.MapControllerRoute(
 app.MapControllerRoute(
     name: "default",
     pattern: "{controller=Home}/{action=Index}/{id?}");
+
+app.MapHub<TruckLinkHub>("/hubs/trucklink");
 
 await AdminBootstrapper.EnsureAdminAsync(app.Services);
 

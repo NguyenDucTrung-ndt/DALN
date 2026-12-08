@@ -100,3 +100,19 @@ document.addEventListener("DOMContentLoaded", function () {
             .catch(function () { });
     }
 });
+
+document.addEventListener("DOMContentLoaded", function () {
+    // Hiển thị trạng thái đang xử lý khi submit form để tránh bấm đúp
+    document.querySelectorAll("form").forEach(function (form) {
+        form.addEventListener("submit", function () {
+            if (typeof jQuery !== "undefined" && jQuery.validator && jQuery(form).data("validator") && !jQuery(form).valid()) {
+                return;
+            }
+            var btn = form.querySelector("button[type='submit'][data-loading-text]");
+            if (btn) {
+                btn.disabled = true;
+                btn.textContent = btn.getAttribute("data-loading-text");
+            }
+        });
+    });
+});

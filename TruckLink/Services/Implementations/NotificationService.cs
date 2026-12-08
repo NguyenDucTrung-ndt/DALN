@@ -1,4 +1,6 @@
+using Microsoft.AspNetCore.SignalR;
 using TruckLink.Data;
+using TruckLink.Hubs;
 using TruckLink.Models.Entities;
 using TruckLink.Models.Enums;
 using TruckLink.Services.Interfaces;
@@ -8,10 +10,12 @@ namespace TruckLink.Services.Implementations;
 public class NotificationService : INotificationService
 {
     private readonly ApplicationDbContext _dbContext;
+    private readonly IHubContext<TruckLinkHub> _hubContext;
 
-    public NotificationService(ApplicationDbContext dbContext)
+    public NotificationService(ApplicationDbContext dbContext, IHubContext<TruckLinkHub> hubContext)
     {
         _dbContext = dbContext;
+        _hubContext = hubContext;
     }
 
     public async Task CreateAndSendAsync(
@@ -29,6 +33,7 @@ public class NotificationService : INotificationService
             return;
         }
 
+        var now = DateTime.UtcNow;
         _dbContext.Notifications.Add(new Notification
         {
             UserId = userId,
@@ -39,10 +44,18 @@ public class NotificationService : INotificationService
             RelatedEntityId = relatedEntityId,
             ActionUrl = actionUrl,
             IsRead = false,
-            CreatedAt = DateTime.UtcNow
+            CreatedAt = now
         });
 
         await _dbContext.SaveChangesAsync(cancellationToken);
+
+        await _hubContext.Clients.User(userId).SendAsync("ReceiveNotification", new
+        {
+            title,
+            message,
+            actionUrl,
+            createdAt = now
+        }, cancellationToken);
     }
 
     public async Task CreateBatchAsync(
@@ -83,5 +96,15 @@ public class NotificationService : INotificationService
         }
 
         await _dbContext.SaveChangesAsync(cancellationToken);
+
+        var payload = new
+        {
+            title,
+            message,
+            actionUrl,
+            createdAt = now
+        };
+
+        await _hubContext.Clients.Users(distinctIds).SendAsync("ReceiveNotification", payload, cancellationToken);
     }
 }
