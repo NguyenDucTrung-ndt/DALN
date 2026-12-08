@@ -1,0 +1,93 @@
+@model ShipperProfileViewModel
+@{
+    ViewData["Title"] = "Hồ sơ Chủ hàng";
+    var (vBadge, vLabel) = Model.VerificationStatus switch
+    {
+        AccountVerificationStatus.Verified => ("bg-success", "Đã xác minh"),
+        AccountVerificationStatus.Rejected => ("bg-danger", "Bị từ chối"),
+        AccountVerificationStatus.Suspended => ("bg-dark", "Bị khóa"),
+        _ => ("bg-warning text-dark", "Chờ xác minh")
+    };
+}
+
+<div class="row justify-content-center">
+    <div class="col-lg-9">
+        <div class="tl-card p-4">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h1 class="h4 fw-bold text-dark mb-0">Thông tin Chủ hàng / Doanh nghiệp</h1>
+                <span class="badge @vBadge">@vLabel</span>
+            </div>
+
+            @if (!string.IsNullOrWhiteSpace(Model.RejectionReason))
+            {
+                <div class="alert alert-danger small"><strong>Ghi chú quản trị:</strong> @Model.RejectionReason</div>
+            }
+
+            <form asp-area="Shipper" asp-controller="Profile" asp-action="Edit" method="post" enctype="multipart/form-data">
+                <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+
+                <div class="row g-3">
+                    <div class="col-12 d-flex align-items-center gap-3">
+                        @if (!string.IsNullOrWhiteSpace(Model.CurrentAvatarUrl))
+                        {
+                            <img src="@Model.CurrentAvatarUrl" alt="Ảnh đại diện" class="rounded-circle object-fit-cover border" width="64" height="64" />
+                        }
+                        <div class="flex-grow-1">
+                            <label asp-for="AvatarFile" class="form-label fw-medium"></label>
+                            <input asp-for="AvatarFile" type="file" accept=".jpg,.jpeg,.png,.webp" class="form-control" />
+                        </div>
+                    </div>
+
+                    <div class="col-md-6">
+                        <label asp-for="FullName" class="form-label fw-medium"></label>
+                        <input asp-for="FullName" class="form-control tl-form-control" />
+                        <span asp-validation-for="FullName" class="text-danger small"></span>
+                    </div>
+
+                    <div class="col-md-6">
+                        <label asp-for="Email" class="form-label fw-medium"></label>
+                        <input asp-for="Email" class="form-control tl-form-control" readonly />
+                    </div>
+
+                    <div class="col-md-6">
+                        <label asp-for="ShipperType" class="form-label fw-medium"></label>
+                        <select asp-for="ShipperType" class="form-select tl-form-control">
+                            <option value="@((byte)ShipperType.Individual)">Cá nhân</option>
+                            <option value="@((byte)ShipperType.Business)">Doanh nghiệp</option>
+                        </select>
+                    </div>
+
+                    <div class="col-md-6">
+                        <label asp-for="CompanyName" class="form-label fw-medium"></label>
+                        <input asp-for="CompanyName" class="form-control tl-form-control" />
+                    </div>
+
+                    <div class="col-md-6">
+                        <label asp-for="TaxCode" class="form-label fw-medium"></label>
+                        <input asp-for="TaxCode" class="form-control tl-form-control" />
+                    </div>
+
+                    <div class="col-md-6">
+                        <label asp-for="ContactPhone" class="form-label fw-medium"></label>
+                        <input asp-for="ContactPhone" class="form-control tl-form-control" />
+                        <span asp-validation-for="ContactPhone" class="text-danger small"></span>
+                    </div>
+
+                    <div class="col-12">
+                        <label asp-for="BusinessAddress" class="form-label fw-medium"></label>
+                        <input asp-for="BusinessAddress" class="form-control tl-form-control" />
+                        <span asp-validation-for="BusinessAddress" class="text-danger small"></span>
+                    </div>
+
+                    <div class="col-12 pt-2">
+                        <button type="submit" class="btn btn-tl-primary">Lưu thông tin</button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

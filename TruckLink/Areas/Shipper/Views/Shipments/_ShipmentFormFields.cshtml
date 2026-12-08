@@ -1,0 +1,182 @@
+@model ShipmentFormViewModel
+@{
+    var containerTypeIds = string.Join(",", Model.ContainerSupportingTypeIds);
+}
+
+<div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+
+<!-- 1. Thông tin hàng hóa -->
+<h2 class="h5 fw-bold text-dark border-bottom pb-2 mb-3">1. Thông tin hàng hóa</h2>
+<div class="row g-3 mb-4">
+    <div class="col-md-6">
+        <label asp-for="CargoName" class="form-label fw-medium"></label>
+        <input asp-for="CargoName" class="form-control tl-form-control" placeholder="VD: Pallet linh kiện điện tử" />
+        <span asp-validation-for="CargoName" class="text-danger small"></span>
+    </div>
+
+    <div class="col-md-6">
+        <label asp-for="CargoType" class="form-label fw-medium"></label>
+        <select asp-for="CargoType" asp-items="Model.CargoTypesList" class="form-select tl-form-control">
+            <option value="">-- Chọn loại hàng hóa --</option>
+        </select>
+        <span asp-validation-for="CargoType" class="text-danger small"></span>
+    </div>
+
+    <div class="col-md-3">
+        <label asp-for="WeightTons" class="form-label fw-medium"></label>
+        <input asp-for="WeightTons" type="number" step="0.1" min="0.1" class="form-control tl-form-control" />
+        <span asp-validation-for="WeightTons" class="text-danger small"></span>
+    </div>
+
+    <div class="col-md-3">
+        <label asp-for="Quantity" class="form-label fw-medium"></label>
+        <input asp-for="Quantity" type="number" min="1" class="form-control tl-form-control" />
+        <span asp-validation-for="Quantity" class="text-danger small"></span>
+    </div>
+
+    <div class="col-md-3">
+        <label asp-for="QuantityUnit" class="form-label fw-medium"></label>
+        <input asp-for="QuantityUnit" class="form-control tl-form-control" placeholder="kiện, bao, pallet..." />
+    </div>
+
+    <div class="col-md-3">
+        <label asp-for="VolumeM3" class="form-label fw-medium"></label>
+        <input asp-for="VolumeM3" type="number" step="0.1" min="0.1" class="form-control tl-form-control" />
+        <span asp-validation-for="VolumeM3" class="text-danger small"></span>
+    </div>
+
+    <div class="col-md-6">
+        <label asp-for="CargoDimensions" class="form-label fw-medium"></label>
+        <input asp-for="CargoDimensions" class="form-control tl-form-control" placeholder="VD: 1.2m × 1.0m × 1.5m / kiện" />
+    </div>
+
+    <div class="col-md-6">
+        <label asp-for="CargoImageFile" class="form-label fw-medium"></label>
+        <input asp-for="CargoImageFile" type="file" accept=".jpg,.jpeg,.png,.webp" class="form-control" />
+        @if (!string.IsNullOrWhiteSpace(Model.ExistingCargoImageUrl))
+        {
+            <div class="small mt-1"><a href="@Model.ExistingCargoImageUrl" target="_blank">Xem ảnh hàng hóa hiện tại</a></div>
+        }
+    </div>
+
+    <div class="col-12">
+        <label asp-for="Description" class="form-label fw-medium"></label>
+        <textarea asp-for="Description" rows="2" class="form-control" placeholder="Mô tả quy cách đóng gói, xếp dỡ..."></textarea>
+    </div>
+</div>
+
+<!-- 2. Thông tin vận chuyển -->
+<h2 class="h5 fw-bold text-dark border-bottom pb-2 mb-3">2. Thông tin vận chuyển</h2>
+<div class="row g-3 mb-4">
+    <div class="col-md-4">
+        <label asp-for="PickupProvince" class="form-label fw-medium"></label>
+        <select asp-for="PickupProvince" asp-items="Model.Provinces" class="form-select tl-form-control">
+            <option value="">-- Chọn tỉnh/thành lấy hàng --</option>
+        </select>
+        <span asp-validation-for="PickupProvince" class="text-danger small"></span>
+    </div>
+
+    <div class="col-md-8">
+        <label asp-for="PickupAddress" class="form-label fw-medium"></label>
+        <input asp-for="PickupAddress" class="form-control tl-form-control" placeholder="Số nhà, khu công nghiệp, đường..." />
+        <span asp-validation-for="PickupAddress" class="text-danger small"></span>
+    </div>
+
+    <div class="col-md-4">
+        <label asp-for="DeliveryProvince" class="form-label fw-medium"></label>
+        <select asp-for="DeliveryProvince" asp-items="Model.Provinces" class="form-select tl-form-control">
+            <option value="">-- Chọn tỉnh/thành giao hàng --</option>
+        </select>
+        <span asp-validation-for="DeliveryProvince" class="text-danger small"></span>
+    </div>
+
+    <div class="col-md-8">
+        <label asp-for="DeliveryAddress" class="form-label fw-medium"></label>
+        <input asp-for="DeliveryAddress" class="form-control tl-form-control" placeholder="Số nhà, kho nhận, đường..." />
+        <span asp-validation-for="DeliveryAddress" class="text-danger small"></span>
+    </div>
+
+    <div class="col-md-4">
+        <label asp-for="PickupTime" class="form-label fw-medium"></label>
+        <input asp-for="PickupTime" type="datetime-local" asp-format="{0:yyyy-MM-ddTHH:mm}" class="form-control tl-form-control" />
+        <span asp-validation-for="PickupTime" class="text-danger small"></span>
+    </div>
+
+    <div class="col-md-4">
+        <label asp-for="ExpectedDeliveryTime" class="form-label fw-medium"></label>
+        <input asp-for="ExpectedDeliveryTime" type="datetime-local" asp-format="{0:yyyy-MM-ddTHH:mm}" class="form-control tl-form-control" />
+        <span asp-validation-for="ExpectedDeliveryTime" class="text-danger small"></span>
+    </div>
+
+    <div class="col-md-4">
+        <label asp-for="OfferedPrice" class="form-label fw-medium"></label>
+        <input asp-for="OfferedPrice" type="number" step="50000" min="50000" class="form-control tl-form-control" placeholder="VD: 5500000" />
+        <span asp-validation-for="OfferedPrice" class="text-danger small"></span>
+    </div>
+
+    <div class="col-12">
+        <label asp-for="Notes" class="form-label fw-medium"></label>
+        <textarea asp-for="Notes" rows="2" class="form-control" placeholder="Ghi chú giờ cấm tải, yêu cầu bốc xếp..."></textarea>
+    </div>
+</div>
+
+<!-- 3. Yêu cầu phương tiện -->
+<h2 class="h5 fw-bold text-dark border-bottom pb-2 mb-3">3. Yêu cầu phương tiện</h2>
+<div class="row g-3">
+    <div class="col-md-4">
+        <label asp-for="RequiredVehicleTypeId" class="form-label fw-medium"></label>
+        <select asp-for="RequiredVehicleTypeId" asp-items="Model.VehicleTypes" class="form-select tl-form-control" id="vehicle-type-select" data-container-types="@containerTypeIds">
+            <option value="">-- Chọn loại xe --</option>
+        </select>
+        <span asp-validation-for="RequiredVehicleTypeId" class="text-danger small"></span>
+    </div>
+
+    <div class="col-md-4">
+        <label asp-for="RequiredBodyTypeId" class="form-label fw-medium"></label>
+        <select asp-for="RequiredBodyTypeId" asp-items="Model.BodyTypes" class="form-select tl-form-control">
+            <option value="">-- Không bắt buộc kiểu thùng --</option>
+        </select>
+    </div>
+
+    <div class="col-md-4">
+        <label asp-for="MinPayloadTons" class="form-label fw-medium"></label>
+        <input asp-for="MinPayloadTons" type="number" step="0.1" min="0.1" class="form-control tl-form-control" />
+        <span asp-validation-for="MinPayloadTons" class="text-danger small"></span>
+    </div>
+
+    <div class="col-md-4" id="container-size-group">
+        <label asp-for="RequiredContainerSizeFeet" class="form-label fw-medium"></label>
+        <select asp-for="RequiredContainerSizeFeet" class="form-select tl-form-control">
+            <option value="">-- Không yêu cầu --</option>
+            <option value="20">Container 20 feet</option>
+            <option value="40">Container 40 feet</option>
+            <option value="45">Container 45 feet</option>
+        </select>
+        <span asp-validation-for="RequiredContainerSizeFeet" class="text-danger small"></span>
+    </div>
+
+    <div class="col-md-2">
+        <label asp-for="MinLengthMeters" class="form-label fw-medium"></label>
+        <input asp-for="MinLengthMeters" type="number" step="0.1" min="0.5" class="form-control tl-form-control" />
+    </div>
+
+    <div class="col-md-2">
+        <label asp-for="MinWidthMeters" class="form-label fw-medium"></label>
+        <input asp-for="MinWidthMeters" type="number" step="0.1" min="0.5" class="form-control tl-form-control" />
+    </div>
+
+    <div class="col-md-2">
+        <label asp-for="MinHeightMeters" class="form-label fw-medium"></label>
+        <input asp-for="MinHeightMeters" type="number" step="0.1" min="0.5" class="form-control tl-form-control" />
+    </div>
+
+    <div class="col-md-2">
+        <label asp-for="MinVolumeM3" class="form-label fw-medium"></label>
+        <input asp-for="MinVolumeM3" type="number" step="0.1" min="0.5" class="form-control tl-form-control" />
+    </div>
+
+    <div class="col-12">
+        <label asp-for="SpecialRequirements" class="form-label fw-medium"></label>
+        <input asp-for="SpecialRequirements" class="form-control tl-form-control" placeholder="VD: Bạt phủ kín, giữ nhiệt độ -18°C, có bửng nâng..." />
+    </div>
+</div>

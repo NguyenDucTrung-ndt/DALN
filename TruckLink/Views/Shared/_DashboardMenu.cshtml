@@ -27,6 +27,12 @@
         <li class="nav-item">
             <a class="@NavClass("Dashboard")" asp-area="Shipper" asp-controller="Dashboard" asp-action="Index">Tổng quan Chủ hàng</a>
         </li>
+        <li class="nav-item">
+            <a class="@NavClass("Profile")" asp-area="Shipper" asp-controller="Profile" asp-action="Index">Hồ sơ Chủ hàng</a>
+        </li>
+        <li class="nav-item">
+            <a class="@NavClass("Shipments")" asp-area="Shipper" asp-controller="Shipments" asp-action="Index">Quản lý Chuyến hàng</a>
+        </li>
     }
     else if (area == AppRoles.Admin)
     {

@@ -33,7 +33,7 @@
 | **3** | Thiết kế Entity, `ApplicationDbContext`, kết nối SQL Server, Migration & Seed danh mục | **Hoàn thành** |
 | **4** | Đăng ký, Đăng nhập, Đăng xuất & Phân quyền Identity (3 Roles) | **Hoàn thành** |
 | **5** | Phân hệ Driver: Dashboard, Hồ sơ, Giấy tờ & Quản lý đa phương tiện | **Hoàn thành** |
-| **6** | Phân hệ Shipper: Dashboard, Hồ sơ, Đăng chuyến & Quản lý chuyến | Chưa triển khai |
+| **6** | Phân hệ Shipper: Dashboard, Hồ sơ, Đăng chuyến & Quản lý chuyến | **Hoàn thành** |
 | **7** | Marketplace Tìm kiếm, Lọc đa tiêu chí & Matching xe cho Tài xế | Chưa triển khai |
 | **8** | Nghiệp vụ Nhận chuyến FCFS, chống đồng thời & hiển thị thông tin tài xế | Chưa triển khai |
 | **9** | Quản lý quá trình vận chuyển (9 trạng thái, ảnh bàn giao, lịch sử) | Chưa triển khai |
@@ -96,6 +96,11 @@
 1. **Lưu trữ Tệp & Bảo mật Tài liệu:** Xây dựng `IFileStorageService` kiểm tra định dạng, dung lượng (≤ 5 MB) và magic bytes; lưu giấy tờ nhạy cảm ngoài `wwwroot` (`App_Data/private-docs`) và kiểm tra quyền chủ sở hữu / `Admin` qua `FilesController`.
 2. **Driver Dashboard & Hồ sơ (`Areas/Driver`):** Hiển thị trạng thái xác minh, KPI chuyến đang chạy/hoàn thành, xe đã duyệt, chuyến mới mở và thông báo; cập nhật thông tin cá nhân, GPLX, ảnh đại diện và nộp CCCD/GPLX.
 3. **Quản lý Đa phương tiện (`VehiclesController`):** Hỗ trợ thêm/sửa/xóa mềm/xem chi tiết nhiều xe với thuộc tính độc lập (loại xe, kiểu thùng, tải trọng, kích thước, thể tích, Container 20ft/40ft/45ft, ảnh đăng ký & đăng kiểm); tự động đặt lại `Pending` khi sửa thông số lõi; chặn sửa/xóa chéo giữa các tài xế (`8/8` test passed).
+
+### Giai đoạn 6 – Phân hệ Chủ hàng & Đăng chuyến (Hoàn thành)
+
+1. **Shipper Dashboard & Hồ sơ (`Areas/Shipper`):** Thống kê 6 nhóm chỉ số chuyến từ SQL Server (Tổng chuyến, Đang tìm xe, Đã có tài xế, Đang vận chuyển, Hoàn thành, Đã hủy); cập nhật hồ sơ cá nhân/doanh nghiệp, MST, địa chỉ, SĐT và ảnh đại diện.
+2. **Đăng & Quản lý Chuyến hàng (`ShipmentsController`):** Biểu mẫu đăng chuyến đầy đủ 3 nhóm dữ liệu (Hàng hóa, Vận chuyển dùng danh mục 63 Tỉnh/Thành phố, Yêu cầu phương tiện tách độc lập + Container 20ft/40ft/45ft); lọc theo trạng thái, ngày và từ khóa có phân trang; sửa khi còn `Open`, hủy kèm lý do; bảo mật ẩn thông tin tài xế khi chưa nhận chuyến và kiểm soát quyền sở hữu (`10/10` test passed).
 
 ---
 
