@@ -10,7 +10,7 @@ public class RegisterUiViewModel : IValidatableObject
 {
     [Required(ErrorMessage = "Vui lòng chọn loại tài khoản.")]
     [Display(Name = "Loại tài khoản")]
-    public string SelectedRole { get; set; } = "Driver";
+    public string SelectedRole { get; set; } = "Shipper";
 
     [Required(ErrorMessage = "Vui lòng nhập họ tên hoặc tên doanh nghiệp.")]
     [StringLength(150, ErrorMessage = "Thông tin này không vượt quá 150 ký tự.")]
@@ -46,17 +46,17 @@ public class RegisterUiViewModel : IValidatableObject
 
     public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
     {
-        if (SelectedRole != "Driver" && SelectedRole != "Shipper")
+        if (SelectedRole != "Shipper")
         {
             yield return new ValidationResult(
-                "Loại tài khoản đăng ký chỉ hỗ trợ Tài xế hoặc Chủ hàng.",
+                "Cổng đăng ký công khai chỉ mở cho Khách hàng (Chủ hàng). Tài xế nhân viên công ty được cấp tài khoản từ Quản trị viên.",
                 new[] { nameof(SelectedRole) });
         }
 
-        if (SelectedRole == "Shipper" && string.IsNullOrWhiteSpace(Address))
+        if (string.IsNullOrWhiteSpace(Address))
         {
             yield return new ValidationResult(
-                "Chủ hàng cần nhập địa chỉ giao dịch hoặc địa chỉ kho lấy hàng.",
+                "Khách hàng cần nhập địa chỉ giao dịch hoặc địa chỉ kho lấy hàng.",
                 new[] { nameof(Address) });
         }
     }

@@ -3,7 +3,7 @@ using TruckLink.Models.Enums;
 namespace TruckLink.Models.Entities;
 
 /// <summary>
-/// Lịch sử đặt chuyến FCFS; mỗi chuyến tối đa một bản ghi Active/Completed.
+/// Lệnh điều xe / đặt chuyến; mỗi chuyến tối đa một bản ghi Active/Completed.
 /// </summary>
 public class Booking
 {
@@ -17,8 +17,12 @@ public class Booking
     public DateTime? CompletedAt { get; set; }
     public DateTime? CancelledAt { get; set; }
     public string? CancellationReason { get; set; }
+    public string? AssignedByUserId { get; set; }
+    public string? DispatchNote { get; set; }
+    public DateTime? DriverConfirmedAt { get; set; }
 
     public Shipment Shipment { get; set; } = null!;
     public Driver Driver { get; set; } = null!;
     public Vehicle Vehicle { get; set; } = null!;
+    public ApplicationUser? AssignedByUser { get; set; }
 }

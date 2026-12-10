@@ -6,10 +6,16 @@
 <div class="tl-card p-4 mb-4">
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
         <div>
-            <h1 class="h4 fw-bold text-dark mb-1">@Model.User.FullName</h1>
-            <div class="small text-secondary">@Model.User.Email • @Model.User.PhoneNumber • Trạng thái: <strong>@Model.VerificationStatus</strong></div>
+            <h1 class="h4 fw-bold text-dark mb-1">@Model.User.FullName <span class="badge bg-primary ms-1">@(Model.EmployeeCode ?? $"#{Model.Id}")</span></h1>
+            <div class="small text-secondary">@Model.User.Email • @Model.User.PhoneNumber • Bãi xe: <strong>@(Model.BaseDepot ?? "N/A")</strong> • Trực: <strong>@Model.AvailabilityStatus</strong></div>
         </div>
         <div class="d-flex flex-wrap gap-2">
+            <form asp-action="UpdateAvailability" asp-route-id="@Model.Id" method="post" class="d-inline">
+                <input type="hidden" name="availability" value="@(Model.AvailabilityStatus == DriverAvailabilityStatus.OnLeave ? (byte)DriverAvailabilityStatus.Available : (byte)DriverAvailabilityStatus.OnLeave)" />
+                <button type="submit" class="btn btn-sm btn-outline-secondary">
+                    @(Model.AvailabilityStatus == DriverAvailabilityStatus.OnLeave ? "Mở lại lịch trực" : "Đánh dấu nghỉ phép")
+                </button>
+            </form>
             @if (Model.VerificationStatus != AccountVerificationStatus.Verified)
             {
                 <form asp-action="Approve" asp-route-id="@Model.Id" method="post">
@@ -40,6 +46,8 @@
                 <dd class="col-sm-8">@(Model.LicenseExpiryDate?.ToString("dd/MM/yyyy") ?? "-")</dd>
                 <dt class="col-sm-4 text-secondary">Kinh nghiệm</dt>
                 <dd class="col-sm-8">@(Model.YearsOfExperience?.ToString() ?? "-") năm</dd>
+                <dt class="col-sm-4 text-secondary">Lương CB / Phụ cấp</dt>
+                <dd class="col-sm-8">@Model.BaseSalary.ToString("N0") đ / @Model.TripAllowanceRate.ToString("N0") đ</dd>
                 <dt class="col-sm-4 text-secondary">Địa chỉ</dt>
                 <dd class="col-sm-8">@(Model.User.Address ?? "-")</dd>
             </dl>

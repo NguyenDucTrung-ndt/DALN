@@ -1,0 +1,105 @@
+@model AdminCreateDriverViewModel
+@{
+    ViewData["Title"] = "Thêm tài xế nhân viên công ty";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <div>
+        <h2 class="h5 fw-bold text-dark mb-0">Thêm tài xế nhân viên mới</h2>
+        <div class="small text-secondary">Cấp tài khoản nội bộ, mã nhân viên, hạng GPLX và bãi xe trực thuộc.</div>
+    </div>
+    <a class="btn btn-sm btn-tl-outline" asp-action="Index">Quay lại danh sách</a>
+</div>
+
+<div class="adm-card">
+    <form asp-action="Create" method="post" class="row g-3">
+        <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+
+        <div class="col-md-4">
+            <label asp-for="FullName" class="form-label small fw-medium"></label>
+            <input asp-for="FullName" class="form-control tl-form-control" placeholder="VD: Nguyễn Văn Hùng" />
+            <span asp-validation-for="FullName" class="text-danger small"></span>
+        </div>
+
+        <div class="col-md-4">
+            <label asp-for="Email" class="form-label small fw-medium"></label>
+            <input asp-for="Email" class="form-control tl-form-control" placeholder="tx051@trucklink.vn" />
+            <span asp-validation-for="Email" class="text-danger small"></span>
+        </div>
+
+        <div class="col-md-4">
+            <label asp-for="PhoneNumber" class="form-label small fw-medium"></label>
+            <input asp-for="PhoneNumber" class="form-control tl-form-control" placeholder="0901234567" />
+            <span asp-validation-for="PhoneNumber" class="text-danger small"></span>
+        </div>
+
+        <div class="col-md-3">
+            <label asp-for="EmployeeCode" class="form-label small fw-medium"></label>
+            <input asp-for="EmployeeCode" class="form-control tl-form-control" placeholder="Để trống để tự sinh TX-xxx" />
+            <span asp-validation-for="EmployeeCode" class="text-danger small"></span>
+        </div>
+
+        <div class="col-md-3">
+            <label asp-for="BaseDepot" class="form-label small fw-medium"></label>
+            <select asp-for="BaseDepot" asp-items="Model.Depots" class="form-select tl-form-control"></select>
+            <span asp-validation-for="BaseDepot" class="text-danger small"></span>
+        </div>
+
+        <div class="col-md-3">
+            <label asp-for="IdentityNumber" class="form-label small fw-medium"></label>
+            <input asp-for="IdentityNumber" class="form-control tl-form-control" placeholder="Số CCCD 12 số" />
+        </div>
+
+        <div class="col-md-3">
+            <label asp-for="Password" class="form-label small fw-medium"></label>
+            <input asp-for="Password" class="form-control tl-form-control" />
+            <span asp-validation-for="Password" class="text-danger small"></span>
+        </div>
+
+        <div class="col-md-3">
+            <label asp-for="LicenseNumber" class="form-label small fw-medium"></label>
+            <input asp-for="LicenseNumber" class="form-control tl-form-control" placeholder="GPLX-C-0051" />
+            <span asp-validation-for="LicenseNumber" class="text-danger small"></span>
+        </div>
+
+        <div class="col-md-3">
+            <label asp-for="LicenseClass" class="form-label small fw-medium"></label>
+            <select asp-for="LicenseClass" class="form-select tl-form-control">
+                <option value="B2">Hạng B2 (Xe dưới 3.5 tấn)</option>
+                <option value="C">Hạng C (Xe tải từ 3.5 tấn)</option>
+                <option value="FC">Hạng FC (Đầu kéo &amp; Container)</option>
+            </select>
+            <span asp-validation-for="LicenseClass" class="text-danger small"></span>
+        </div>
+
+        <div class="col-md-3">
+            <label asp-for="LicenseExpiryDate" class="form-label small fw-medium"></label>
+            <input asp-for="LicenseExpiryDate" type="date" class="form-control tl-form-control" />
+            <span asp-validation-for="LicenseExpiryDate" class="text-danger small"></span>
+        </div>
+
+        <div class="col-md-3">
+            <label asp-for="YearsOfExperience" class="form-label small fw-medium"></label>
+            <input asp-for="YearsOfExperience" type="number" min="0" class="form-control tl-form-control" />
+        </div>
+
+        <div class="col-md-4">
+            <label asp-for="BaseSalary" class="form-label small fw-medium"></label>
+            <input asp-for="BaseSalary" type="number" step="500000" min="0" class="form-control tl-form-control" />
+        </div>
+
+        <div class="col-md-4">
+            <label asp-for="TripAllowanceRate" class="form-label small fw-medium"></label>
+            <input asp-for="TripAllowanceRate" type="number" step="50000" min="0" class="form-control tl-form-control" />
+        </div>
+
+        <div class="col-12 d-flex gap-2 pt-2">
+            <button type="submit" class="btn btn-tl-primary">Lưu &amp; Kích hoạt tài xế</button>
+            <a asp-action="Index" class="btn btn-tl-outline">Hủy</a>
+        </div>
+    </form>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

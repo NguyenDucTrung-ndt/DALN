@@ -3,11 +3,12 @@ using System.Text.Json;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using TruckLink.Helpers;
+using TruckLink.Services.Interfaces;
 
 namespace TruckLink.Controllers;
 
 /// <summary>
-/// Proxy nội bộ cho tìm kiếm địa điểm và reverse-geocoding.
+/// Proxy nội bộ cho tìm kiếm địa điểm, định tuyến OSRM và ước tính giá cước công ty.
 /// Ưu tiên ArcGIS World Geocoding (hoạt động ổn định tại VN), dự phòng Nominatim (OpenStreetMap).
 /// </summary>
 [Authorize]
@@ -15,11 +16,16 @@ namespace TruckLink.Controllers;
 public class MapController : Controller
 {
     private readonly IHttpClientFactory _httpClientFactory;
+    private readonly IPricingService _pricingService;
     private readonly ILogger<MapController> _logger;
 
-    public MapController(IHttpClientFactory httpClientFactory, ILogger<MapController> logger)
+    public MapController(
+        IHttpClientFactory httpClientFactory,
+        IPricingService pricingService,
+        ILogger<MapController> logger)
     {
         _httpClientFactory = httpClientFactory;
+        _pricingService = pricingService;
         _logger = logger;
     }
 
@@ -134,6 +140,32 @@ public class MapController : Controller
             durationMinutes = (int?)null,
             durationText = string.Empty,
             coordinates = new[] { new[] { fromLat, fromLng }, new[] { toLat, toLng } }
+        });
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> EstimatePrice(
+        int vehicleTypeId,
+        int? bodyTypeId,
+        decimal minPayloadTons,
+        decimal? distanceKm,
+        CancellationToken ct)
+    {
+        if (vehicleTypeId <= 0 || minPayloadTons <= 0)
+        {
+            return Ok(new { ok = false, hasRule = false });
+        }
+
+        var result = await _pricingService.EstimatePriceAsync(vehicleTypeId, bodyTypeId, minPayloadTons, distanceKm, ct);
+        return Ok(new
+        {
+            ok = true,
+            hasRule = result.HasRule,
+            estimatedPrice = result.EstimatedPrice,
+            ruleName = result.RuleName,
+            baseFare = result.BaseFare,
+            pricePerKm = result.PricePerKm,
+            surchargePercent = result.SurchargePercent
         });
     }
 

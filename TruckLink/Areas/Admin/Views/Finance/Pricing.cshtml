@@ -1,0 +1,66 @@
+@model AdminPricingViewModel
+@{
+    ViewData["Title"] = "Bảng giá cước vận tải";
+    ViewBag.FinanceTab = "Pricing";
+}
+
+<partial name="_FinanceTabs" />
+
+<div class="adm-card">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <div>
+            <h2 class="adm-card-title mb-0">Cấu hình Bảng giá cước chuẩn Công ty</h2>
+            <div class="small text-secondary">Hệ thống sử dụng bảng giá này để tự động gợi ý cước vận chuyển khi Khách hàng chọn xe và định tuyến km trên bản đồ.</div>
+        </div>
+    </div>
+
+    <div class="table-responsive">
+        <table class="table align-middle mb-0 small">
+            <thead class="table-light">
+                <tr>
+                    <th>Nhóm xe / Định mức</th>
+                    <th>Tải trọng (Tấn)</th>
+                    <th>Phí mở cửa (VNĐ)</th>
+                    <th>Đơn giá / km (VNĐ)</th>
+                    <th>Phụ thu lạnh (%)</th>
+                    <th>Hiệu lực</th>
+                    <th class="text-end">Lưu</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var r in Model.Rules)
+                {
+                    var formId = $"ruleForm-{r.Id}";
+                    <tr>
+                        <td>
+                            <div class="fw-semibold text-dark">@r.Name</div>
+                            <div class="text-secondary">@r.VehicleType.Name @(r.BodyType != null ? $"• {r.BodyType.Name}" : "")</div>
+                        </td>
+                        <td>@r.MinPayloadTons.ToString("0.#") - @r.MaxPayloadTons.ToString("0.#") T</td>
+                        <td style="width: 150px;">
+                            <input form="@formId" name="baseFare" type="number" step="50000" min="0" value="@((long)r.BaseFare)" class="form-control form-control-sm" />
+                        </td>
+                        <td style="width: 140px;">
+                            <input form="@formId" name="pricePerKm" type="number" step="1000" min="0" value="@((long)r.PricePerKm)" class="form-control form-control-sm" />
+                        </td>
+                        <td style="width: 110px;">
+                            <input form="@formId" name="coldChainSurchargePercent" type="number" step="1" min="0" max="100" value="@r.ColdChainSurchargePercent" class="form-control form-control-sm" />
+                        </td>
+                        <td>
+                            <select form="@formId" name="isActive" class="form-select form-select-sm" style="width: 125px;">
+                                <option value="true" selected="@r.IsActive">Đang áp dụng</option>
+                                <option value="false" selected="@(!r.IsActive)">Tạm ngưng</option>
+                            </select>
+                        </td>
+                        <td class="text-end">
+                            <form id="@formId" asp-action="UpdatePricingRule" method="post" class="d-inline">
+                                <input type="hidden" name="id" value="@r.Id" />
+                                <button type="submit" class="btn btn-sm btn-tl-primary">Cập nhật</button>
+                            </form>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>

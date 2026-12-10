@@ -10,7 +10,7 @@ using TruckLink.Models.Enums;
 namespace TruckLink.Areas.Admin.Controllers;
 
 [Area(AppRoles.Admin)]
-[Authorize(Roles = AppRoles.Admin)]
+[Authorize(Roles = AppRoles.AdminOrDispatcher)]
 public class DashboardController : Controller
 {
     private readonly ApplicationDbContext _dbContext;
@@ -31,6 +31,31 @@ public class DashboardController : Controller
         var totalVehicles = await _dbContext.Vehicles.AsNoTracking().CountAsync(v => !v.IsDeleted);
         var verifiedVehicles = await _dbContext.Vehicles.AsNoTracking()
             .CountAsync(v => !v.IsDeleted && v.VerificationStatus == VehicleVerificationStatus.Verified);
+        var readyVehicles = await _dbContext.Vehicles.AsNoTracking()
+            .CountAsync(v => !v.IsDeleted && v.OperationalStatus == VehicleOperationalStatus.Ready);
+        var onTripVehicles = await _dbContext.Vehicles.AsNoTracking()
+            .CountAsync(v => !v.IsDeleted && v.OperationalStatus == VehicleOperationalStatus.OnTrip);
+        var maintVehicles = await _dbContext.Vehicles.AsNoTracking()
+            .CountAsync(v => !v.IsDeleted && v.OperationalStatus == VehicleOperationalStatus.Maintenance);
+
+        var todayLimit = DateOnly.FromDateTime(DateTime.Today.AddDays(30));
+        var expiringVehiclesCount = await _dbContext.Vehicles.AsNoTracking()
+            .CountAsync(v => !v.IsDeleted && v.InspectionExpiryDate.HasValue && v.InspectionExpiryDate.Value <= todayLimit);
+        var expiringDriversCount = await _dbContext.Drivers.AsNoTracking()
+            .CountAsync(d => d.User.IsActive && d.LicenseExpiryDate.HasValue && d.LicenseExpiryDate.Value <= todayLimit);
+
+        var monthStart = new DateTime(DateTime.UtcNow.Year, DateTime.UtcNow.Month, 1, 0, 0, 0, DateTimeKind.Utc);
+        var monthlyRevenue = await _dbContext.Shipments.AsNoTracking()
+            .Where(s => s.Status != ShipmentStatus.Cancelled && s.CreatedAt >= monthStart)
+            .SumAsync(s => (decimal?)(s.FinalPrice ?? s.OfferedPrice)) ?? 0m;
+        var monthlyExpenses = await _dbContext.TripExpenses.AsNoTracking()
+            .Where(e => e.ExpenseDate >= monthStart)
+            .SumAsync(e => (decimal?)e.Amount) ?? 0m;
+        var monthlyMaint = await _dbContext.VehicleMaintenances.AsNoTracking()
+            .Where(m => m.StartDate >= monthStart)
+            .SumAsync(m => (decimal?)m.Cost) ?? 0m;
+        var unpaidInvoices = await _dbContext.Invoices.AsNoTracking()
+            .CountAsync(i => i.Status != PaymentStatus.Paid);
 
         var statusCounts = await _dbContext.Shipments
             .AsNoTracking()
@@ -218,7 +243,7 @@ public class DashboardController : Controller
 
         var pendingVehicles = await _dbContext.Vehicles
             .AsNoTracking()
-            .Include(v => v.Driver).ThenInclude(d => d.User)
+            .Include(v => v.Driver!).ThenInclude(d => d.User)
             .Include(v => v.VehicleType)
             .Include(v => v.BodyType)
             .Where(v => !v.IsDeleted && v.VerificationStatus == VehicleVerificationStatus.Pending)
@@ -234,6 +259,13 @@ public class DashboardController : Controller
             TotalShippers = totalShippers,
             TotalVehicles = totalVehicles,
             VerifiedVehicles = verifiedVehicles,
+            ReadyVehiclesCount = readyVehicles,
+            OnTripVehiclesCount = onTripVehicles,
+            MaintenanceVehiclesCount = maintVehicles,
+            ExpiringDocsCount = expiringVehiclesCount + expiringDriversCount,
+            MonthlyRevenue = monthlyRevenue,
+            MonthlyProfit = monthlyRevenue - monthlyExpenses - monthlyMaint,
+            UnpaidInvoicesCount = unpaidInvoices,
             TotalShipments = totalShipments,
             TodayShipments = todayShipments,
             OpenShipments = openShipments,

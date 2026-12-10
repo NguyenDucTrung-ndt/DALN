@@ -11,7 +11,7 @@ using TruckLink.Services.Interfaces;
 namespace TruckLink.Areas.Admin.Controllers;
 
 [Area(AppRoles.Admin)]
-[Authorize(Roles = AppRoles.Admin)]
+[Authorize(Roles = AppRoles.AdminOrDispatcher)]
 public class ShipmentsController : Controller
 {
     private readonly ApplicationDbContext _dbContext;
@@ -99,6 +99,7 @@ public class ShipmentsController : Controller
         var shipment = await _dbContext.Shipments
             .Include(s => s.Shipper)
             .Include(s => s.AssignedDriver)
+            .Include(s => s.AssignedVehicle)
             .Include(s => s.Bookings)
             .FirstOrDefaultAsync(s => s.Id == id);
 
@@ -129,6 +130,18 @@ public class ShipmentsController : Controller
             activeBooking.Status = BookingStatus.Cancelled;
             activeBooking.CancelledAt = now;
             activeBooking.CancellationReason = $"Admin hủy chuyến: {trimmedReason}";
+        }
+
+        if (shipment.AssignedVehicle != null && shipment.AssignedVehicle.OperationalStatus == VehicleOperationalStatus.OnTrip)
+        {
+            shipment.AssignedVehicle.OperationalStatus = VehicleOperationalStatus.Ready;
+            shipment.AssignedVehicle.UpdatedAt = now;
+        }
+
+        if (shipment.AssignedDriver != null && shipment.AssignedDriver.AvailabilityStatus == DriverAvailabilityStatus.OnTrip)
+        {
+            shipment.AssignedDriver.AvailabilityStatus = DriverAvailabilityStatus.Available;
+            shipment.AssignedDriver.UpdatedAt = now;
         }
 
         _dbContext.ShipmentStatusHistories.Add(new ShipmentStatusHistory
@@ -166,5 +179,28 @@ public class ShipmentsController : Controller
 
         TempData["SuccessMessage"] = $"Đã hủy chuyến {shipment.ShipmentCode}.";
         return RedirectToAction(nameof(Details), new { id });
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> Waybill(int id)
+    {
+        var shipment = await _dbContext.Shipments
+            .AsNoTracking()
+            .Include(s => s.Shipper).ThenInclude(sh => sh.User)
+            .Include(s => s.AssignedDriver!).ThenInclude(d => d.User)
+            .Include(s => s.AssignedVehicle!).ThenInclude(v => v.VehicleType)
+            .Include(s => s.AssignedVehicle!).ThenInclude(v => v.BodyType)
+            .Include(s => s.Requirement!).ThenInclude(r => r.RequiredVehicleType)
+            .Include(s => s.Requirement!).ThenInclude(r => r.RequiredBodyType)
+            .Include(s => s.Invoice)
+            .FirstOrDefaultAsync(s => s.Id == id);
+
+        if (shipment == null)
+        {
+            return NotFound();
+        }
+
+        ViewBag.BackUrl = Url.Action(nameof(Details), new { id });
+        return View("~/Views/Shared/Waybill.cshtml", shipment);
     }
 }

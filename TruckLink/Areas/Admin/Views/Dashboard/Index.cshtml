@@ -40,13 +40,13 @@
         <div class="adm-overview-item">
             <div class="adm-kpi-head">
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2" /><path d="M15 18H9" /><path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14" /><circle cx="17" cy="18" r="2" /><circle cx="7" cy="18" r="2" /></svg>
-                <span>Phương tiện hoạt động</span>
+                <span>Đội xe công ty</span>
             </div>
             <div class="d-flex align-items-center justify-content-between gap-2 mb-1">
-                <div class="adm-kpi-num">@Model.VerifiedVehicles <span class="fs-6 fw-medium text-secondary">/ @Model.TotalVehicles</span></div>
-                <span class="adm-pill adm-pill-green">@Model.ActiveDrivers tài xế duyệt</span>
+                <div class="adm-kpi-num">@Model.ReadyVehiclesCount <span class="fs-6 fw-medium text-secondary">/ @Model.TotalVehicles</span></div>
+                <span class="adm-pill adm-pill-green">@Model.ActiveDrivers tài xế</span>
             </div>
-            <div class="adm-kpi-sub">Đang vận chuyển: <strong>@Model.InTransitShipments</strong> chuyến</div>
+            <div class="adm-kpi-sub">Đang chạy: <strong>@Model.OnTripVehiclesCount</strong> • Bảo trì: <strong>@Model.MaintenanceVehiclesCount</strong></div>
         </div>
 
         <div class="adm-overview-item">
@@ -237,10 +237,10 @@
             </div>
 
             <div class="adm-mini-grid">
-                <a class="adm-mini-box" asp-controller="Drivers" asp-action="Index">
+                <a class="adm-mini-box" asp-controller="Maintenance" asp-action="Index">
                     <div>
-                        <div class="fs-4 fw-bold text-dark">@Model.PendingDriversCount.ToString("00")</div>
-                        <div class="small text-secondary">Tài xế chờ duyệt</div>
+                        <div class="fs-4 fw-bold text-dark">@Model.ExpiringDocsCount.ToString("00")</div>
+                        <div class="small text-secondary">Hạn giấy tờ ≤30d</div>
                     </div>
                     <div class="adm-mini-bars">
                         <div class="adm-mini-bar is-amber" style="height: 55%;"></div>
@@ -250,10 +250,10 @@
                     </div>
                 </a>
 
-                <a class="adm-mini-box" asp-controller="Vehicles" asp-action="Index">
+                <a class="adm-mini-box" asp-controller="Maintenance" asp-action="Index">
                     <div>
-                        <div class="fs-4 fw-bold text-dark">@Model.PendingVehiclesCount.ToString("00")</div>
-                        <div class="small text-secondary">Xe chờ duyệt</div>
+                        <div class="fs-4 fw-bold text-dark">@Model.MaintenanceVehiclesCount.ToString("00")</div>
+                        <div class="small text-secondary">Xe đang bảo trì</div>
                     </div>
                     <div class="adm-mini-bars">
                         <div class="adm-mini-bar is-amber" style="height: 40%;"></div>
@@ -263,10 +263,10 @@
                     </div>
                 </a>
 
-                <div class="adm-mini-box">
+                <a class="adm-mini-box" asp-controller="Finance" asp-action="Index">
                     <div>
-                        <div class="fs-5 fw-bold text-dark">@Model.TotalWeightTons.ToString("0.#") tấn</div>
-                        <div class="small text-secondary">Tổng khối lượng</div>
+                        <div class="fs-6 fw-bold text-dark">@((Model.MonthlyRevenue / 1_000_000m).ToString("0.#")) tr đ</div>
+                        <div class="small text-secondary">Doanh thu tháng</div>
                     </div>
                     <div class="adm-mini-bars">
                         <div class="adm-mini-bar" style="height: 65%;"></div>
@@ -274,12 +274,12 @@
                         <div class="adm-mini-bar" style="height: 72%;"></div>
                         <div class="adm-mini-bar" style="height: 95%;"></div>
                     </div>
-                </div>
+                </a>
 
-                <div class="adm-mini-box">
+                <a class="adm-mini-box" asp-controller="Finance" asp-action="Invoices">
                     <div>
-                        <div class="fs-5 fw-bold text-dark">@Model.TotalVolumeM3.ToString("0.#") m³</div>
-                        <div class="small text-secondary">Tổng thể tích</div>
+                        <div class="fs-5 fw-bold text-dark">@Model.TotalWeightTons.ToString("0.#") tấn</div>
+                        <div class="small text-secondary">Khối lượng • @Model.UnpaidInvoicesCount HĐ nợ</div>
                     </div>
                     <div class="adm-mini-bars">
                         <div class="adm-mini-bar" style="height: 50%;"></div>
@@ -287,7 +287,7 @@
                         <div class="adm-mini-bar" style="height: 84%;"></div>
                         <div class="adm-mini-bar" style="height: 76%;"></div>
                     </div>
-                </div>
+                </a>
             </div>
         </div>
     </div>
@@ -380,7 +380,7 @@
                         <div class="list-group-item px-0 d-flex justify-content-between align-items-center bg-transparent">
                             <div>
                                 <div class="fw-semibold text-dark">@v.LicensePlate • @v.VehicleType.Name (@v.BodyType.Name)</div>
-                                <div class="text-secondary">Chủ xe: @v.Driver.User.FullName</div>
+                                <div class="text-secondary">Phụ trách: @(v.Driver?.User.FullName ?? "Xe dự phòng công ty")</div>
                             </div>
                             <a class="btn btn-sm btn-tl-outline" asp-controller="Vehicles" asp-action="Details" asp-route-id="@v.Id">Kiểm duyệt</a>
                         </div>

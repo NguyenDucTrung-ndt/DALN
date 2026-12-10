@@ -25,6 +25,9 @@
         or ShipmentStatus.InTransit
         or ShipmentStatus.Delivered;
 
+    var activeBooking = Model.Bookings.FirstOrDefault(b => b.Status == BookingStatus.Active || b.Status == BookingStatus.Completed);
+    var needsConfirmAssignment = Model.Status == ShipmentStatus.Assigned && activeBooking != null && !activeBooking.DriverConfirmedAt.HasValue;
+
     var distanceDisplay = Model.EstimatedDistanceKm.HasValue
         ? $"{Model.EstimatedDistanceKm.Value:0.#} km"
         : (MapHelper.CalculateDistanceKm(Model.PickupLatitude, Model.PickupLongitude, Model.DeliveryLatitude, Model.DeliveryLongitude) is double d
@@ -48,6 +51,15 @@
         </div>
 
         <div class="d-flex flex-wrap gap-2">
+            @if (needsConfirmAssignment)
+            {
+                <form asp-area="Driver" asp-controller="Trips" asp-action="ConfirmAssignment" asp-route-id="@Model.Id" method="post" class="d-inline">
+                    <button type="submit" class="btn btn-sm btn-success fw-semibold">Xác nhận nhận lệnh</button>
+                </form>
+            }
+            <a class="btn btn-sm btn-outline-secondary" asp-area="Driver" asp-controller="Trips" asp-action="Waybill" asp-route-id="@Model.Id" target="_blank">
+                In lệnh điều xe
+            </a>
             @if (canReportIssue)
             {
                 <button type="button" class="btn btn-sm btn-outline-danger" data-bs-toggle="modal" data-bs-target="#driverIssueModal">
@@ -57,6 +69,13 @@
             <a class="btn btn-sm btn-tl-outline" asp-area="Driver" asp-controller="Trips" asp-action="Details" asp-route-id="@Model.Id">Mở toàn trang</a>
         </div>
     </div>
+
+    @if (!string.IsNullOrWhiteSpace(activeBooking?.DispatchNote))
+    {
+        <div class="alert alert-primary py-2 small mb-3">
+            <strong>Chỉ thị điều phối:</strong> @activeBooking.DispatchNote
+        </div>
+    }
 
     @if (nextAction.NextStatus.HasValue)
     {
@@ -195,8 +214,8 @@
 
 <!-- 5. Ghi chú & Chứng từ / Lịch sử -->
 <div class="row g-3">
-    <div class="col-xl-5">
-        <div class="ptl-card h-100">
+    <div class="col-xl-5 d-grid gap-3">
+        <div class="ptl-card">
             <h3 class="h6 fw-bold text-dark mb-2">Ghi chú &amp; Yêu cầu</h3>
             @if (!string.IsNullOrWhiteSpace(Model.Notes) || !string.IsNullOrWhiteSpace(Model.Requirement?.SpecialRequirements) || !string.IsNullOrWhiteSpace(Model.Description))
             {
@@ -218,6 +237,64 @@
             else
             {
                 <p class="small text-secondary mb-0">Không có ghi chú bổ sung từ chủ hàng.</p>
+            }
+        </div>
+
+        <div class="ptl-card">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+                <h3 class="h6 fw-bold text-dark mb-0">Chi phí phát sinh chuyến</h3>
+                <strong class="small text-primary">@Model.Expenses.Sum(e => e.Amount).ToString("N0") đ</strong>
+            </div>
+            @if (Model.Expenses.Count > 0)
+            {
+                <div class="list-group list-group-flush small mb-3">
+                    @foreach (var ex in Model.Expenses)
+                    {
+                        var catLabel = ex.Category switch
+                        {
+                            ExpenseCategory.Fuel => "Nhiên liệu",
+                            ExpenseCategory.Toll => "Cầu đường / BOT",
+                            ExpenseCategory.Loading => "Bốc xếp",
+                            ExpenseCategory.Allowance => "Phụ cấp",
+                            ExpenseCategory.Maintenance => "Sửa chữa dọc đường",
+                            _ => "Chi phí khác"
+                        };
+                        <div class="list-group-item px-0 py-1 bg-transparent d-flex justify-content-between align-items-center">
+                            <div>
+                                <span class="fw-semibold text-dark">@catLabel</span>
+                                @if (!string.IsNullOrWhiteSpace(ex.Note))
+                                {
+                                    <div class="text-secondary">@ex.Note</div>
+                                }
+                            </div>
+                            <span class="fw-bold text-dark">@ex.Amount.ToString("N0") đ</span>
+                        </div>
+                    }
+                </div>
+            }
+
+            @if (Model.Status != ShipmentStatus.Cancelled)
+            {
+                <form asp-area="Driver" asp-controller="Trips" asp-action="AddExpense" asp-route-id="@Model.Id" method="post" enctype="multipart/form-data" class="row g-2">
+                    <div class="col-5">
+                        <select name="category" class="form-select form-select-sm">
+                            <option value="0">Nhiên liệu</option>
+                            <option value="1">Cầu đường / BOT</option>
+                            <option value="2">Bốc xếp</option>
+                            <option value="4">Sửa xe dọc đường</option>
+                            <option value="5">Khác</option>
+                        </select>
+                    </div>
+                    <div class="col-7">
+                        <input name="amount" type="number" step="10000" min="10000" class="form-control form-control-sm" placeholder="Số tiền (VNĐ)" required />
+                    </div>
+                    <div class="col-8">
+                        <input name="note" class="form-control form-control-sm" placeholder="Ghi chú (trạm xăng, vé BOT...)" maxlength="400" />
+                    </div>
+                    <div class="col-4 d-grid">
+                        <button type="submit" class="btn btn-sm btn-tl-outline">+ Ghi chi phí</button>
+                    </div>
+                </form>
             }
         </div>
     </div>

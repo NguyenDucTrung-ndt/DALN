@@ -50,6 +50,8 @@ public class ShipmentConfiguration : IEntityTypeConfiguration<Shipment>
         builder.Property(s => s.DeliveryLongitude).HasPrecision(9, 6);
         builder.Property(s => s.EstimatedDistanceKm).HasPrecision(8, 1);
         builder.Property(s => s.OfferedPrice).HasPrecision(14, 2);
+        builder.Property(s => s.QuotedPrice).HasPrecision(14, 2);
+        builder.Property(s => s.FinalPrice).HasPrecision(14, 2);
         builder.Property(s => s.Notes).HasMaxLength(1000);
         builder.Property(s => s.CancellationReason).HasMaxLength(500);
         builder.Property(s => s.CancelledByUserId).HasMaxLength(450);

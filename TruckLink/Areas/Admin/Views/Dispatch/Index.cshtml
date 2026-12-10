@@ -1,0 +1,223 @@
+@model AdminDispatchViewModel
+@{
+    ViewData["Title"] = "Điều phối chuyến hàng";
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+        <h2 class="h5 fw-bold text-dark mb-0">Trung tâm Điều phối Đội xe</h2>
+        <div class="small text-secondary">
+            Đang có <strong>@Model.OpenShipments.Count đơn hàng</strong> chờ phân xe tải &amp; tài xế nhân viên phù hợp.
+        </div>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+        <a class="btn btn-sm btn-tl-outline" asp-action="Schedule">Xem lịch đội xe 7 ngày</a>
+    </div>
+</div>
+
+@if (Model.OpenShipments.Count == 0)
+{
+    <div class="adm-card text-center py-5">
+        <h3 class="h5 fw-bold text-dark mb-2">Không có đơn hàng chờ điều phối</h3>
+        <p class="small text-secondary mb-3">Tất cả đơn hàng hiện tại đã được phân xe hoặc hoàn tất.</p>
+        <a class="btn btn-sm btn-tl-primary" asp-area="Admin" asp-controller="Shipments" asp-action="Index">Xem tất cả chuyến hàng</a>
+    </div>
+}
+else
+{
+    <div class="row g-3">
+        <!-- Cột trái: Danh sách đơn chờ điều phối -->
+        <div class="col-xl-4">
+            <div class="adm-card h-100">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <h3 class="adm-card-title mb-0">Đơn chờ phân xe (@Model.OpenShipments.Count)</h3>
+                </div>
+                <div class="d-grid gap-2">
+                    @foreach (var s in Model.OpenShipments)
+                    {
+                        var isSelected = Model.SelectedShipment?.Id == s.Id;
+                        <a class="d-block text-decoration-none p-3 rounded-3 border @(isSelected ? "border-primary bg-primary bg-opacity-10" : "")"
+                           asp-action="Index" asp-route-selectedId="@s.Id" asp-route-province="@Model.ProvinceFilter">
+                            <div class="d-flex justify-content-between align-items-center gap-2 mb-1">
+                                <span class="fw-bold text-primary small">@s.ShipmentCode</span>
+                                <span class="adm-pill adm-pill-amber">Chờ điều xe</span>
+                            </div>
+                            <div class="fw-semibold text-dark small mb-1">@s.PickupProvince → @s.DeliveryProvince</div>
+                            <div class="text-secondary small">
+                                @s.CargoName • @s.WeightTons.ToString("0.##") tấn • @s.Requirement?.RequiredVehicleType.Name
+                            </div>
+                            <div class="d-flex justify-content-between align-items-center mt-1 small">
+                                <span class="text-secondary">Lấy: @s.PickupTime.ToString("dd/MM HH:mm")</span>
+                                <strong class="text-dark">@s.OfferedPrice.ToString("N0") đ</strong>
+                            </div>
+                        </a>
+                    }
+                </div>
+            </div>
+        </div>
+
+        <!-- Cột phải: Chi tiết đơn & Chọn Xe + Tài xế hợp lệ -->
+        <div class="col-xl-8">
+            @if (Model.SelectedShipment != null)
+            {
+                var ship = Model.SelectedShipment;
+                var eligibleVehicles = Model.VehicleCandidates.Where(c => c.IsEligible).ToList();
+                var eligibleDrivers = Model.DriverCandidates.Where(c => c.IsEligible).ToList();
+
+                <div class="adm-card mb-3">
+                    <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
+                        <div>
+                            <h3 class="h5 fw-bold text-dark mb-1">Đơn @ship.ShipmentCode • @ship.PickupProvince → @ship.DeliveryProvince</h3>
+                            <div class="small text-secondary">
+                                Khách hàng: <strong class="text-dark">@(ship.Shipper.CompanyName ?? ship.Shipper.User.FullName)</strong>
+                                • SĐT: @ship.Shipper.ContactPhone
+                            </div>
+                        </div>
+                        <a class="btn btn-sm btn-tl-outline" asp-controller="Shipments" asp-action="Details" asp-route-id="@ship.Id">Chi tiết đơn</a>
+                    </div>
+
+                    <div class="row g-2 small mb-3">
+                        <div class="col-md-6">
+                            <div class="p-2 rounded border">
+                                <div class="text-secondary">Điểm lấy hàng (@ship.PickupTime.ToString("dd/MM/yyyy HH:mm"))</div>
+                                <div class="fw-semibold text-dark">@ship.PickupAddress</div>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="p-2 rounded border">
+                                <div class="text-secondary">Điểm giao dự kiến (@ship.ExpectedDeliveryTime.ToString("dd/MM/yyyy HH:mm"))</div>
+                                <div class="fw-semibold text-dark">@ship.DeliveryAddress</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="d-flex flex-wrap gap-3 small text-secondary border-top pt-2">
+                        <span>Hàng hóa: <strong class="text-dark">@ship.CargoName</strong> (@ship.WeightTons.ToString("0.##")T)</span>
+                        <span>Yêu cầu xe: <strong class="text-dark">@ship.Requirement?.RequiredVehicleType.Name ≥ @ship.Requirement?.MinPayloadTons.ToString("0.##")T</strong>
+                            @(ship.Requirement?.RequiredBodyType != null ? $"• {ship.Requirement.RequiredBodyType.Name}" : "")
+                            @(ship.Requirement?.RequiredContainerSizeFeet.HasValue == true ? $"({ship.Requirement.RequiredContainerSizeFeet}ft)" : "")
+                        </span>
+                        @if (ship.EstimatedDistanceKm.HasValue)
+                        {
+                            <span>Cự ly: <strong class="text-dark">@ship.EstimatedDistanceKm.Value.ToString("0.#") km</strong></span>
+                        }
+                        @if (ship.QuotedPrice.HasValue)
+                        {
+                            <span>Giá bảng chuẩn: <strong class="text-primary">@ship.QuotedPrice.Value.ToString("N0") đ</strong></span>
+                        }
+                    </div>
+                </div>
+
+                <div class="adm-card">
+                    <h3 class="adm-card-title mb-3">Phân công Xe tải &amp; Tài xế nhân viên</h3>
+
+                    @if (eligibleVehicles.Count == 0 || eligibleDrivers.Count == 0)
+                    {
+                        <div class="alert alert-warning small">
+                            Hiện có <strong>@eligibleVehicles.Count xe</strong> và <strong>@eligibleDrivers.Count tài xế</strong> đủ điều kiện khả dụng cho đơn này. Vui lòng kiểm tra trạng thái bảo trì hoặc lịch xe bên dưới.
+                        </div>
+                    }
+
+                    <form asp-action="Assign" method="post" class="row g-3">
+                        <input type="hidden" name="shipmentId" value="@ship.Id" />
+                        <input type="hidden" name="rowVersionBase64" value="@Model.RowVersionBase64" />
+
+                        <div class="col-md-6">
+                            <label class="form-label small fw-medium" for="dispatchVehicleSelect">
+                                Chọn xe công ty khả dụng (@eligibleVehicles.Count xe đạt chuẩn)
+                            </label>
+                            <select id="dispatchVehicleSelect" name="vehicleId" class="form-select tl-form-control" required>
+                                <option value="">-- Chọn xe tải / container --</option>
+                                @foreach (var vc in eligibleVehicles)
+                                {
+                                    var v = vc.Vehicle;
+                                    <option value="@v.Id" data-default-driver-id="@(v.DriverId?.ToString() ?? "")">
+                                        @v.LicensePlate • @v.VehicleType.Name (@v.BodyType.Name) • @v.PayloadCapacityTons.ToString("0.##")T • Bãi @v.HomeDepot @(vc.SameDepot ? "★ Cùng tuyến" : "")
+                                    </option>
+                                }
+                            </select>
+                            <div class="small text-secondary mt-1">Đã lọc tự động theo tải trọng, kiểu thùng, hạn đăng kiểm và không trùng lịch.</div>
+                        </div>
+
+                        <div class="col-md-6">
+                            <label class="form-label small fw-medium" for="dispatchDriverSelect">
+                                Chọn tài xế thực hiện (@eligibleDrivers.Count tài xế đủ GPLX)
+                            </label>
+                            <select id="dispatchDriverSelect" name="driverId" class="form-select tl-form-control" required>
+                                <option value="">-- Chọn tài xế nhân viên --</option>
+                                @foreach (var dc in eligibleDrivers)
+                                {
+                                    var d = dc.Driver;
+                                    <option value="@d.Id">
+                                        @(d.EmployeeCode ?? $"#{d.Id}") - @d.User.FullName (GPLX @d.LicenseClass) • @d.BaseDepot @(dc.SameDepot ? "★ Cùng bãi" : "")
+                                    </option>
+                                }
+                            </select>
+                            <div class="small text-secondary mt-1">Tự động gợi ý tài xế chính của xe khi bạn chọn xe (nếu phù hợp).</div>
+                        </div>
+
+                        <div class="col-md-4">
+                            <label class="form-label small fw-medium" for="finalPrice">Giá cước chốt hợp đồng (VNĐ)</label>
+                            <input id="finalPrice" name="finalPrice" type="number" step="50000" min="100000"
+                                   value="@((long)(ship.FinalPrice ?? ship.OfferedPrice))" class="form-control tl-form-control" required />
+                        </div>
+
+                        <div class="col-md-8">
+                            <label class="form-label small fw-medium" for="dispatchNote">Ghi chú lệnh điều xe cho tài xế</label>
+                            <input id="dispatchNote" name="dispatchNote" class="form-control tl-form-control"
+                                   placeholder="VD: Kiểm tra kẹp chì, lấy phiếu xuất kho tại cổng B..." />
+                        </div>
+
+                        <div class="col-12 d-flex flex-wrap gap-2">
+                            <button type="submit" class="btn btn-tl-primary" disabled="@(eligibleVehicles.Count == 0 || eligibleDrivers.Count == 0)">
+                                Điều xe &amp; Giao lệnh cho tài xế
+                            </button>
+                        </div>
+                    </form>
+
+                    <!-- Tóm tắt phương tiện đang bận / không phù hợp để điều phối viên nắm rõ -->
+                    <details class="mt-4 small">
+                        <summary class="fw-semibold text-secondary cursor-pointer">
+                            Xem lý do loại trừ (@(Model.VehicleCandidates.Count - eligibleVehicles.Count) xe, @(Model.DriverCandidates.Count - eligibleDrivers.Count) tài xế không khả dụng)
+                        </summary>
+                        <div class="row g-2 mt-2">
+                            @foreach (var ic in Model.VehicleCandidates.Where(c => !c.IsEligible).Take(8))
+                            {
+                                <div class="col-md-6">
+                                    <div class="p-2 rounded border text-secondary">
+                                        <strong class="text-dark">@ic.Vehicle.LicensePlate</strong> (@ic.Vehicle.VehicleType.Name, @ic.Vehicle.PayloadCapacityTons.ToString("0.##")T):
+                                        @string.Join(" ", ic.Reasons)
+                                    </div>
+                                </div>
+                            }
+                        </div>
+                    </details>
+                </div>
+            }
+        </div>
+    </div>
+}
+
+@section Scripts {
+    <script>
+        (function () {
+            var vSelect = document.getElementById("dispatchVehicleSelect");
+            var dSelect = document.getElementById("dispatchDriverSelect");
+            if (!vSelect || !dSelect) return;
+
+            vSelect.addEventListener("change", function () {
+                var opt = vSelect.options[vSelect.selectedIndex];
+                if (!opt) return;
+                var defDriverId = opt.getAttribute("data-default-driver-id");
+                if (defDriverId) {
+                    for (var i = 0; i < dSelect.options.length; i++) {
+                        if (dSelect.options[i].value === defDriverId) {
+                            dSelect.value = defDriverId;
+                            break;
+                        }
+                    }
+                }
+            });
+        })();
+    </script>
+}

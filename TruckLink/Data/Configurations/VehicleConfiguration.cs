@@ -24,7 +24,10 @@ public class VehicleConfiguration : IEntityTypeConfiguration<Vehicle>
 
         builder.HasIndex(v => new { v.DriverId, v.VerificationStatus, v.IsDeleted })
             .HasDatabaseName("IX_Vehicles_Driver_Status_Deleted");
+        builder.HasIndex(v => new { v.OperationalStatus, v.IsDeleted })
+            .HasDatabaseName("IX_Vehicles_Operational_Deleted");
 
+        builder.Property(v => v.DriverId).IsRequired(false);
         builder.Property(v => v.LicensePlate).IsRequired().HasMaxLength(20);
         builder.Property(v => v.PayloadCapacityTons).HasPrecision(6, 2);
         builder.Property(v => v.LengthMeters).HasPrecision(5, 2);
@@ -32,6 +35,7 @@ public class VehicleConfiguration : IEntityTypeConfiguration<Vehicle>
         builder.Property(v => v.HeightMeters).HasPrecision(5, 2);
         builder.Property(v => v.CargoVolumeM3).HasPrecision(7, 2);
         builder.Property(v => v.Brand).HasMaxLength(100);
+        builder.Property(v => v.HomeDepot).HasMaxLength(100);
         builder.Property(v => v.VehicleImageUrl).HasMaxLength(500);
         builder.Property(v => v.RegistrationCertUrl).HasMaxLength(500);
         builder.Property(v => v.InspectionCertUrl).HasMaxLength(500);
@@ -43,6 +47,7 @@ public class VehicleConfiguration : IEntityTypeConfiguration<Vehicle>
         builder.HasOne(v => v.Driver)
             .WithMany(d => d.Vehicles)
             .HasForeignKey(v => v.DriverId)
+            .IsRequired(false)
             .OnDelete(DeleteBehavior.Restrict);
 
         builder.HasOne(v => v.VehicleType)

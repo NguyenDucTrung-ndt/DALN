@@ -56,6 +56,8 @@ builder.Services.AddScoped<INotificationService, NotificationService>();
 builder.Services.AddScoped<IBookingService, BookingService>();
 builder.Services.AddScoped<IShipmentLifecycleService, ShipmentLifecycleService>();
 builder.Services.AddScoped<IAuditLogService, AuditLogService>();
+builder.Services.AddScoped<IPricingService, PricingService>();
+builder.Services.AddScoped<IDispatchService, DispatchService>();
 
 builder.Services.AddSignalR();
 builder.Services.AddHttpClient("ArcGisGeocode", client =>
@@ -113,6 +115,7 @@ app.MapControllerRoute(
 app.MapHub<TruckLinkHub>("/hubs/trucklink");
 
 await AdminBootstrapper.EnsureAdminAsync(app.Services);
+await FleetDemoSeeder.SeedAsync(app.Services);
 
 app.Run();
 

@@ -1,0 +1,11 @@
+@{
+    var active = ViewBag.FinanceTab as string ?? "Index";
+}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div class="adm-period-switch">
+        <a class="adm-period-btn @(active == "Index" ? "active" : "")" asp-action="Index">Lãi / Lỗ chuyến</a>
+        <a class="adm-period-btn @(active == "Invoices" ? "active" : "")" asp-action="Invoices">Hóa đơn &amp; Thu tiền</a>
+        <a class="adm-period-btn @(active == "Settlements" ? "active" : "")" asp-action="Settlements">Bảng lương Tài xế</a>
+        <a class="adm-period-btn @(active == "Pricing" ? "active" : "")" asp-action="Pricing">Bảng giá cước</a>
+    </div>
+</div>

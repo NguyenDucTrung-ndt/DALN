@@ -19,36 +19,19 @@ public class Phase5DriverVehicleTests
 
     private static ByteArrayContent CreateFakePngContent()
     {
-        // Chữ ký magic bytes PNG hợp lệ
         byte[] pngHeader = { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D };
         var content = new ByteArrayContent(pngHeader);
         content.Headers.ContentType = MediaTypeHeaderValue.Parse("image/png");
         return content;
     }
 
-    private async Task<HttpClient> RegisterDriverAsync(string prefix)
-    {
-        var client = _factory.CreateAutoClient();
-        var email = $"{prefix}_{Guid.NewGuid():N}@trucklink.vn";
-        var resp = await TestAntiForgeryHelper.PostFormAsync(client, "/Account/Register", "/Account/Register", new()
-        {
-            ["SelectedRole"] = "Driver",
-            ["FullName"] = $"Tài xế {prefix}",
-            ["PhoneNumber"] = "0905556667",
-            ["Email"] = email,
-            ["Password"] = "DriverPass123",
-            ["ConfirmPassword"] = "DriverPass123"
-        });
-        Assert.Equal(HttpStatusCode.Redirect, resp.StatusCode);
-        return client;
-    }
-
     [Fact]
-    public async Task Driver_CanUpdateProfile_UploadDocument_And_AddMultipleVehicles()
+    public async Task Admin_CreatesCompanyTrucks_DriverUpdatesProfile_And_DriverCannotCreateOrDeleteCompanyTrucks()
     {
-        var driverClient = await RegisterDriverAsync("p5_multi");
+        var adminClient = await TestFleetHelper.CreateLoggedInAdminAsync(_factory);
+        var (driver, driverClient) = await TestFleetHelper.CreateCompanyDriverAsync(_factory, "p5_drv", "FC");
 
-        // 1. Cập nhật hồ sơ
+        // 1. Tài xế cập nhật hồ sơ & tải giấy tờ
         var profileToken = await TestAntiForgeryHelper.ExtractTokenAsync(driverClient, "/Driver/Profile");
         using var profileForm = new MultipartFormDataContent
         {
@@ -64,7 +47,6 @@ public class Phase5DriverVehicleTests
         var profileResp = await driverClient.PostAsync("/Driver/Profile/Edit", profileForm);
         Assert.Equal(HttpStatusCode.Redirect, profileResp.StatusCode);
 
-        // 2. Tải lên giấy tờ GPLX bảo mật
         var docToken = await TestAntiForgeryHelper.ExtractTokenAsync(driverClient, "/Driver/Profile");
         using var docForm = new MultipartFormDataContent
         {
@@ -75,104 +57,78 @@ public class Phase5DriverVehicleTests
         var docResp = await driverClient.PostAsync("/Driver/Profile/UploadDocument", docForm);
         Assert.Equal(HttpStatusCode.Redirect, docResp.StatusCode);
 
-        // 3. Thêm xe tải 5 tấn mui bạt
-        var plate1 = $"51C{Random.Shared.Next(10000, 99999)}";
-        var vToken1 = await TestAntiForgeryHelper.ExtractTokenAsync(driverClient, "/Driver/Vehicles/Create");
-        using var vForm1 = new MultipartFormDataContent
+        // 2. Tài xế KHÔNG thể tự tạo/sửa/xóa xe công ty (403 -> Redirect AccessDenied)
+        var drvCreateGet = await driverClient.GetAsync("/Driver/Vehicles/Create");
+        Assert.Equal(HttpStatusCode.Redirect, drvCreateGet.StatusCode);
+        Assert.Contains("/Account/AccessDenied", drvCreateGet.Headers.Location?.ToString() ?? string.Empty);
+
+        // 3. Admin tạo xe công ty gán cho tài xế + 1 xe dự phòng không gán tài xế cố định (DriverId = null)
+        var plateAssigned = $"51C{Random.Shared.Next(10000, 99999)}";
+        var resp1 = await TestAntiForgeryHelper.PostFormAsync(adminClient, "/Admin/Vehicles/Create", "/Admin/Vehicles/Create", new()
         {
-            { new StringContent(vToken1), "__RequestVerificationToken" },
-            { new StringContent(plate1), "LicensePlate" },
-            { new StringContent("1"), "VehicleTypeId" }, // Xe tải
-            { new StringContent("1"), "BodyTypeId" },    // Mui bạt
-            { new StringContent("4"), "LoadCapacityId" }, // 5 tấn
-            { new StringContent("5.0"), "PayloadCapacityTons" },
-            { new StringContent("6.2"), "LengthMeters" },
-            { new StringContent("2.1"), "WidthMeters" },
-            { new StringContent("2.2"), "HeightMeters" },
-            { CreateFakePngContent(), "RegistrationCertFile", "dangky1.png" },
-            { CreateFakePngContent(), "InspectionCertFile", "dangkiem1.png" }
-        };
-        var vResp1 = await driverClient.PostAsync("/Driver/Vehicles/Create", vForm1);
-        Assert.Equal(HttpStatusCode.Redirect, vResp1.StatusCode);
+            ["LicensePlate"] = plateAssigned,
+            ["VehicleTypeId"] = "1",
+            ["BodyTypeId"] = "1",
+            ["LoadCapacityId"] = "4",
+            ["PayloadCapacityTons"] = "5.0",
+            ["HomeDepot"] = "TP. Hồ Chí Minh",
+            ["CurrentOdometerKm"] = "45000",
+            ["OperationalStatus"] = "0",
+            ["DriverId"] = driver.Id.ToString()
+        });
+        Assert.Equal(HttpStatusCode.Redirect, resp1.StatusCode);
 
-        // 4. Thêm xe container 40 feet cho cùng một tài xế
-        var plate2 = $"51R{Random.Shared.Next(10000, 99999)}";
-        var vToken2 = await TestAntiForgeryHelper.ExtractTokenAsync(driverClient, "/Driver/Vehicles/Create");
-        using var vForm2 = new MultipartFormDataContent
+        var platePool = $"51R{Random.Shared.Next(10000, 99999)}";
+        var resp2 = await TestAntiForgeryHelper.PostFormAsync(adminClient, "/Admin/Vehicles/Create", "/Admin/Vehicles/Create", new()
         {
-            { new StringContent(vToken2), "__RequestVerificationToken" },
-            { new StringContent(plate2), "LicensePlate" },
-            { new StringContent("3"), "VehicleTypeId" }, // Xe container
-            { new StringContent("8"), "BodyTypeId" },    // Sơ-mi rơ-moóc Container
-            { new StringContent("9"), "LoadCapacityId" }, // 30 tấn
-            { new StringContent("30"), "PayloadCapacityTons" },
-            { new StringContent("40"), "ContainerSizeFeet" }
-        };
-        var vResp2 = await driverClient.PostAsync("/Driver/Vehicles/Create", vForm2);
-        Assert.Equal(HttpStatusCode.Redirect, vResp2.StatusCode);
+            ["LicensePlate"] = platePool,
+            ["VehicleTypeId"] = "3",
+            ["BodyTypeId"] = "8",
+            ["LoadCapacityId"] = "9",
+            ["PayloadCapacityTons"] = "30",
+            ["ContainerSizeFeet"] = "40",
+            ["HomeDepot"] = "TP. Hồ Chí Minh",
+            ["CurrentOdometerKm"] = "12000",
+            ["OperationalStatus"] = "0"
+        });
+        Assert.Equal(HttpStatusCode.Redirect, resp2.StatusCode);
 
-        using var scope = _factory.Services.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        var v1 = await db.Vehicles.FirstOrDefaultAsync(v => v.LicensePlate == plate1);
-        var v2 = await db.Vehicles.FirstOrDefaultAsync(v => v.LicensePlate == plate2);
-        Assert.NotNull(v1);
-        Assert.NotNull(v2);
-        Assert.Equal(v1!.DriverId, v2!.DriverId);
-        Assert.Equal(40, v2.ContainerSizeFeet);
-        Assert.Equal(VehicleVerificationStatus.Pending, v1.VerificationStatus);
-    }
-
-    [Fact]
-    public async Task OtherDriver_CannotAccess_OrModify_AnotherDriversVehicle_OrDocuments()
-    {
-        var driverA = await RegisterDriverAsync("p5_ownerA");
-        var driverB = await RegisterDriverAsync("p5_otherB");
-
-        var plate = $"29C{Random.Shared.Next(10000, 99999)}";
-        var token = await TestAntiForgeryHelper.ExtractTokenAsync(driverA, "/Driver/Vehicles/Create");
-        using var form = new MultipartFormDataContent
-        {
-            { new StringContent(token), "__RequestVerificationToken" },
-            { new StringContent(plate), "LicensePlate" },
-            { new StringContent("1"), "VehicleTypeId" },
-            { new StringContent("2"), "BodyTypeId" },
-            { new StringContent("5"), "PayloadCapacityTons" },
-            { CreateFakePngContent(), "RegistrationCertFile", "reg.png" }
-        };
-        await driverA.PostAsync("/Driver/Vehicles/Create", form);
-
-        int vehicleId;
+        int assignedVehicleId;
         using (var scope = _factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            var vehicle = await db.Vehicles.FirstAsync(v => v.LicensePlate == plate);
-            vehicleId = vehicle.Id;
+            var v1 = await db.Vehicles.FirstOrDefaultAsync(v => v.LicensePlate == plateAssigned);
+            var v2 = await db.Vehicles.FirstOrDefaultAsync(v => v.LicensePlate == platePool);
+            Assert.NotNull(v1);
+            Assert.NotNull(v2);
+            Assert.Equal(driver.Id, v1!.DriverId);
+            Assert.Null(v2!.DriverId);
+            Assert.Equal(40, v2.ContainerSizeFeet);
+            Assert.Equal(VehicleVerificationStatus.Verified, v1.VerificationStatus);
+            assignedVehicleId = v1.Id;
         }
 
-        // Driver B cố gắng xem Details, mở Edit, xóa xe hoặc xem giấy đăng ký của Driver A
-        var detailsResp = await driverB.GetAsync($"/Driver/Vehicles/Details/{vehicleId}");
-        Assert.Equal(HttpStatusCode.Redirect, detailsResp.StatusCode);
-        Assert.Contains("/Account/AccessDenied", detailsResp.Headers.Location?.ToString() ?? string.Empty);
+        // 4. Tài xế xem được xe được giao và gửi báo cáo hỏng/bảo dưỡng
+        var drvVehHtml = WebUtility.HtmlDecode(await driverClient.GetStringAsync("/Driver/Vehicles"));
+        Assert.Contains(plateAssigned, drvVehHtml);
 
-        var editGetResp = await driverB.GetAsync($"/Driver/Vehicles/Edit/{vehicleId}");
-        Assert.Equal(HttpStatusCode.Redirect, editGetResp.StatusCode);
-        Assert.Contains("/Account/AccessDenied", editGetResp.Headers.Location?.ToString() ?? string.Empty);
-
-        var certResp = await driverB.GetAsync($"/Files/VehicleCert?vehicleId={vehicleId}&certType=registration");
-        Assert.Equal(HttpStatusCode.Redirect, certResp.StatusCode);
-        Assert.Contains("/Account/AccessDenied", certResp.Headers.Location?.ToString() ?? string.Empty);
-
-        var deleteResp = await TestAntiForgeryHelper.PostFormAsync(
-            driverB,
+        var reportResp = await TestAntiForgeryHelper.PostFormAsync(
+            driverClient,
             "/Driver/Vehicles",
-            $"/Driver/Vehicles/Delete/{vehicleId}",
-            new());
-        Assert.Equal(HttpStatusCode.Redirect, deleteResp.StatusCode);
-        Assert.Contains("/Account/AccessDenied", deleteResp.Headers.Location?.ToString() ?? string.Empty);
+            "/Driver/Vehicles/ReportMaintenance",
+            new()
+            {
+                ["vehicleId"] = assignedVehicleId.ToString(),
+                ["maintenanceType"] = "Thay lốp / Phanh",
+                ["odometerKm"] = "45500",
+                ["description"] = "Phanh sau có tiếng kêu nhẹ."
+            });
+        Assert.Equal(HttpStatusCode.Redirect, reportResp.StatusCode);
 
-        using var verifyScope = _factory.Services.CreateScope();
-        var verifyDb = verifyScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        var stillExists = await verifyDb.Vehicles.AnyAsync(v => v.Id == vehicleId && !v.IsDeleted);
-        Assert.True(stillExists);
+        // 5. Tài xế khác không thể xem chi tiết xe của người khác
+        var (_, otherClient) = await TestFleetHelper.CreateCompanyDriverAsync(_factory, "p5_other", "C");
+        var otherDetails = await otherClient.GetAsync($"/Driver/Vehicles/Details/{assignedVehicleId}");
+        Assert.Equal(HttpStatusCode.Redirect, otherDetails.StatusCode);
+        Assert.Contains("/Account/AccessDenied", otherDetails.Headers.Location?.ToString() ?? string.Empty);
     }
 }

@@ -20,6 +20,8 @@ public class BookingConfiguration : IEntityTypeConfiguration<Booking>
 
         builder.Property(b => b.AcceptedPrice).HasPrecision(14, 2);
         builder.Property(b => b.CancellationReason).HasMaxLength(500);
+        builder.Property(b => b.AssignedByUserId).HasMaxLength(450);
+        builder.Property(b => b.DispatchNote).HasMaxLength(500);
         builder.Property(b => b.BookedAt).HasDefaultValueSql("SYSUTCDATETIME()");
 
         builder.HasOne(b => b.Shipment)
@@ -35,6 +37,11 @@ public class BookingConfiguration : IEntityTypeConfiguration<Booking>
         builder.HasOne(b => b.Vehicle)
             .WithMany(v => v.Bookings)
             .HasForeignKey(b => b.VehicleId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        builder.HasOne(b => b.AssignedByUser)
+            .WithMany()
+            .HasForeignKey(b => b.AssignedByUserId)
             .OnDelete(DeleteBehavior.Restrict);
     }
 }

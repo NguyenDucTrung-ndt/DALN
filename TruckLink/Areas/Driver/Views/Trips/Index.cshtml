@@ -10,9 +10,9 @@
 @if (Model.Bookings.Count == 0)
 {
     <div class="ptl-card p-5 text-center">
-        <h1 class="h5 fw-bold text-dark mb-2">Chưa có chuyến hàng nào phù hợp bộ lọc</h1>
-        <p class="text-secondary small mb-3">Truy cập Marketplace để tìm chuyến phù hợp với phương tiện đã xác minh của bạn.</p>
-        <a class="ptl-cta-yellow" asp-area="Driver" asp-controller="Marketplace" asp-action="Index">Mở Marketplace</a>
+        <h1 class="h5 fw-bold text-dark mb-2">Chưa có lệnh điều xe nào phù hợp bộ lọc</h1>
+        <p class="text-secondary small mb-3">Điều phối viên công ty sẽ phân công chuyến hàng phù hợp trực tiếp vào mục Lệnh điều xe của bạn.</p>
+        <a class="ptl-cta-yellow" asp-area="Driver" asp-controller="Dashboard" asp-action="Index">Về Tổng quan Tài xế</a>
     </div>
 }
 else

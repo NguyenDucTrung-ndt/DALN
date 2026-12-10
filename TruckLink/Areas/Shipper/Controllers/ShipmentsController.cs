@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.EntityFrameworkCore;
@@ -20,21 +21,24 @@ public class ShipmentsController : Controller
     private readonly ApplicationDbContext _dbContext;
     private readonly IFileStorageService _fileStorageService;
     private readonly IShipmentLifecycleService _lifecycleService;
-    private readonly IVehicleMatchingService _matchingService;
+    private readonly IPricingService _pricingService;
     private readonly INotificationService _notificationService;
+    private readonly UserManager<ApplicationUser> _userManager;
 
     public ShipmentsController(
         ApplicationDbContext dbContext,
         IFileStorageService fileStorageService,
         IShipmentLifecycleService lifecycleService,
-        IVehicleMatchingService matchingService,
-        INotificationService notificationService)
+        IPricingService pricingService,
+        INotificationService notificationService,
+        UserManager<ApplicationUser> userManager)
     {
         _dbContext = dbContext;
         _fileStorageService = fileStorageService;
         _lifecycleService = lifecycleService;
-        _matchingService = matchingService;
+        _pricingService = pricingService;
         _notificationService = notificationService;
+        _userManager = userManager;
     }
 
     public async Task<IActionResult> Index([FromQuery] ShipperShipmentFilterViewModel model)
@@ -220,6 +224,12 @@ public class ShipmentsController : Controller
                 : null;
             var resolvedDurationMins = hasBothCoords ? model.EstimatedDurationMinutes : null;
 
+            var priceQuote = await _pricingService.EstimatePriceAsync(
+                model.RequiredVehicleTypeId,
+                model.RequiredBodyTypeId,
+                model.MinPayloadTons,
+                resolvedDistanceKm);
+
             var shipment = new Shipment
             {
                 ShipmentCode = $"TL-{DateTime.UtcNow:yyyyMMdd}-{Guid.NewGuid().ToString("N")[..6].ToUpperInvariant()}",
@@ -246,6 +256,7 @@ public class ShipmentsController : Controller
                 PickupTime = model.PickupTime,
                 ExpectedDeliveryTime = model.ExpectedDeliveryTime,
                 OfferedPrice = model.OfferedPrice,
+                QuotedPrice = priceQuote.HasRule ? priceQuote.EstimatedPrice : null,
                 Notes = model.Notes?.Trim(),
                 Status = ShipmentStatus.Open,
                 CreatedAt = DateTime.UtcNow,
@@ -268,7 +279,7 @@ public class ShipmentsController : Controller
                 ChangedByUserId = shipper.UserId,
                 OldStatus = null,
                 NewStatus = ShipmentStatus.Open,
-                Note = "Chủ hàng đăng chuyến mới lên sàn TruckLink.",
+                Note = "Khách hàng gửi đơn vận chuyển mới chờ Điều phối viên phân xe.",
                 ChangedAt = DateTime.UtcNow
             });
 
@@ -276,20 +287,25 @@ public class ShipmentsController : Controller
             await _dbContext.SaveChangesAsync();
             await transaction.CommitAsync();
 
-            if (shipment.Requirement != null)
+            // Thông báo tới Điều phối viên & Quản trị viên công ty có đơn hàng mới cần phân xe
+            var dispatchers = await _userManager.GetUsersInRoleAsync(AppRoles.Dispatcher);
+            var admins = await _userManager.GetUsersInRoleAsync(AppRoles.Admin);
+            var staffUserIds = dispatchers.Concat(admins)
+                .Where(u => u.IsActive && u.Id != shipper.UserId)
+                .Select(u => u.Id)
+                .Distinct()
+                .ToList();
+
+            if (staffUserIds.Count > 0)
             {
-                var matchingDriverUserIds = await _matchingService.FindMatchingDriverUserIdsAsync(shipment.Requirement);
-                if (matchingDriverUserIds.Count > 0)
-                {
-                    await _notificationService.CreateBatchAsync(
-                        matchingDriverUserIds,
-                        $"Có chuyến mới phù hợp: {shipment.PickupProvince} → {shipment.DeliveryProvince}",
-                        $"{shipment.CargoName} ({shipment.WeightTons:0.##} tấn) • Giá cước {shipment.OfferedPrice:N0} VNĐ.",
-                        NotificationType.NewShipment,
-                        nameof(Shipment),
-                        shipment.Id,
-                        $"/Driver/Marketplace/Details/{shipment.Id}");
-                }
+                await _notificationService.CreateBatchAsync(
+                    staffUserIds,
+                    $"Đơn vận chuyển mới chờ điều phối: {shipment.PickupProvince} → {shipment.DeliveryProvince}",
+                    $"{shipment.CargoName} ({shipment.WeightTons:0.##} tấn) • Cước đề xuất {shipment.OfferedPrice:N0} VNĐ.",
+                    NotificationType.NewShipment,
+                    nameof(Shipment),
+                    shipment.Id,
+                    $"/Admin/Dispatch?selectedId={shipment.Id}");
             }
 
             TempData["SuccessMessage"] = $"Đã đăng chuyến hàng {shipment.ShipmentCode} thành công.";
@@ -571,6 +587,8 @@ public class ShipmentsController : Controller
 
         var shipment = await _dbContext.Shipments
             .Include(s => s.Bookings)
+            .Include(s => s.AssignedVehicle)
+            .Include(s => s.AssignedDriver)
             .FirstOrDefaultAsync(s => s.Id == id);
 
         if (shipment == null)
@@ -612,6 +630,18 @@ public class ShipmentsController : Controller
             activeBooking.CancellationReason = reason;
         }
 
+        if (shipment.AssignedVehicle != null && shipment.AssignedVehicle.OperationalStatus == VehicleOperationalStatus.OnTrip)
+        {
+            shipment.AssignedVehicle.OperationalStatus = VehicleOperationalStatus.Ready;
+            shipment.AssignedVehicle.UpdatedAt = DateTime.UtcNow;
+        }
+
+        if (shipment.AssignedDriver != null && shipment.AssignedDriver.AvailabilityStatus == DriverAvailabilityStatus.OnTrip)
+        {
+            shipment.AssignedDriver.AvailabilityStatus = DriverAvailabilityStatus.Available;
+            shipment.AssignedDriver.UpdatedAt = DateTime.UtcNow;
+        }
+
         _dbContext.ShipmentStatusHistories.Add(new ShipmentStatusHistory
         {
             ShipmentId = shipment.Id,
@@ -627,6 +657,40 @@ public class ShipmentsController : Controller
 
         TempData["SuccessMessage"] = $"Đã hủy chuyến {shipment.ShipmentCode}.";
         return RedirectToAction(nameof(Details), new { id });
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> Waybill(int id)
+    {
+        var shipper = await GetCurrentShipperAsync();
+        if (shipper == null)
+        {
+            return NotFound();
+        }
+
+        var shipment = await _dbContext.Shipments
+            .AsNoTracking()
+            .Include(s => s.Shipper).ThenInclude(sh => sh.User)
+            .Include(s => s.AssignedDriver!).ThenInclude(d => d.User)
+            .Include(s => s.AssignedVehicle!).ThenInclude(v => v.VehicleType)
+            .Include(s => s.AssignedVehicle!).ThenInclude(v => v.BodyType)
+            .Include(s => s.Requirement!).ThenInclude(r => r.RequiredVehicleType)
+            .Include(s => s.Requirement!).ThenInclude(r => r.RequiredBodyType)
+            .Include(s => s.Invoice)
+            .FirstOrDefaultAsync(s => s.Id == id);
+
+        if (shipment == null)
+        {
+            return NotFound();
+        }
+
+        if (shipment.ShipperId != shipper.Id)
+        {
+            return Forbid();
+        }
+
+        ViewBag.BackUrl = Url.Action(nameof(Index), new { selectedId = shipment.Id });
+        return View("~/Views/Shared/Waybill.cshtml", shipment);
     }
 
     private async Task<Models.Entities.Shipper?> GetCurrentShipperAsync()

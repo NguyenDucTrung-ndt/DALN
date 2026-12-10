@@ -1,0 +1,303 @@
+@model AdminMaintenanceViewModel
+@{
+    ViewData["Title"] = "Bảo trì & Cảnh báo hạn giấy tờ";
+    var today = DateOnly.FromDateTime(DateTime.Today);
+}
+
+<!-- Hàng KPI 4 cột -->
+<div class="adm-card mb-3">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <div>
+            <h2 class="adm-card-title mb-0">Tình trạng kỹ thuật &amp; Hạn giấy tờ đội xe</h2>
+        </div>
+        <button type="button" class="adm-btn-primary border-0" data-bs-toggle="modal" data-bs-target="#newMaintenanceModal">
+            + Tạo phiếu bảo trì
+        </button>
+    </div>
+
+    <div class="adm-overview-grid">
+        <div class="adm-overview-item">
+            <div class="adm-kpi-head">Xe đang bảo trì</div>
+            <div class="d-flex align-items-center justify-content-between gap-2">
+                <div class="adm-kpi-num">@Model.VehiclesInMaintenanceCount</div>
+                <span class="adm-pill adm-pill-red">Tạm ngưng điều xe</span>
+            </div>
+        </div>
+        <div class="adm-overview-item">
+            <div class="adm-kpi-head">Đăng kiểm ≤ 30 ngày</div>
+            <div class="d-flex align-items-center justify-content-between gap-2">
+                <div class="adm-kpi-num">@Model.ExpiringInspectionCount</div>
+                <span class="adm-pill adm-pill-amber">Cần gia hạn</span>
+            </div>
+        </div>
+        <div class="adm-overview-item">
+            <div class="adm-kpi-head">GPLX tài xế ≤ 30 ngày</div>
+            <div class="d-flex align-items-center justify-content-between gap-2">
+                <div class="adm-kpi-num">@Model.ExpiringLicenseCount</div>
+                <span class="adm-pill adm-pill-amber">Cần nhắc đổi bằng</span>
+            </div>
+        </div>
+        <div class="adm-overview-item">
+            <div class="adm-kpi-head">Chi phí bảo trì tháng</div>
+            <div class="d-flex align-items-center justify-content-between gap-2">
+                <div class="fs-4 fw-bold text-dark">@Model.MonthlyMaintenanceCost.ToString("N0") đ</div>
+                <span class="adm-pill adm-pill-teal">Tháng @DateTime.Now.Month</span>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Danh sách cảnh báo hết hạn 30 ngày -->
+<div class="row g-3 mb-3">
+    <div class="col-lg-6">
+        <div class="adm-card h-100">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h3 class="adm-card-title mb-0">Xe sắp / đã hết hạn đăng kiểm (@Model.ExpiringVehicles.Count)</h3>
+                <a class="small fw-semibold text-decoration-none" asp-controller="Vehicles" asp-action="Index" asp-route-expiringSoon="true">Xem trên Đội xe</a>
+            </div>
+            @if (Model.ExpiringVehicles.Count == 0)
+            {
+                <p class="small text-secondary mb-0">Tất cả phương tiện đều còn hạn đăng kiểm trên 30 ngày.</p>
+            }
+            else
+            {
+                <div class="table-responsive">
+                    <table class="table table-sm align-middle mb-0 small">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Biển số</th>
+                                <th>Bãi xe</th>
+                                <th>Hạn đăng kiểm</th>
+                                <th>Còn lại</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var v in Model.ExpiringVehicles)
+                            {
+                                var daysLeft = v.InspectionExpiryDate!.Value.DayNumber - today.DayNumber;
+                                <tr>
+                                    <td class="fw-bold"><a class="text-decoration-none" asp-controller="Vehicles" asp-action="Details" asp-route-id="@v.Id">@v.LicensePlate</a></td>
+                                    <td>@(v.HomeDepot ?? "-")</td>
+                                    <td>@v.InspectionExpiryDate.Value.ToString("dd/MM/yyyy")</td>
+                                    <td>
+                                        <span class="adm-pill @(daysLeft < 0 ? "adm-pill-red" : "adm-pill-amber")">
+                                            @(daysLeft < 0 ? $"Quá hạn {-daysLeft}d" : $"Còn {daysLeft} ngày")
+                                        </span>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+    </div>
+
+    <div class="col-lg-6">
+        <div class="adm-card h-100">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h3 class="adm-card-title mb-0">Tài xế sắp / đã hết hạn GPLX (@Model.ExpiringDrivers.Count)</h3>
+                <a class="small fw-semibold text-decoration-none" asp-controller="Drivers" asp-action="Index" asp-route-expiringSoon="true">Xem trên Tài xế</a>
+            </div>
+            @if (Model.ExpiringDrivers.Count == 0)
+            {
+                <p class="small text-secondary mb-0">Tất cả tài xế đều còn hạn GPLX trên 30 ngày.</p>
+            }
+            else
+            {
+                <div class="table-responsive">
+                    <table class="table table-sm align-middle mb-0 small">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Mã NV / Họ tên</th>
+                                <th>Hạng</th>
+                                <th>Hạn GPLX</th>
+                                <th>Còn lại</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var d in Model.ExpiringDrivers)
+                            {
+                                var daysLeft = d.LicenseExpiryDate!.Value.DayNumber - today.DayNumber;
+                                <tr>
+                                    <td>
+                                        <a class="fw-bold text-decoration-none" asp-controller="Drivers" asp-action="Details" asp-route-id="@d.Id">@(d.EmployeeCode ?? $"#{d.Id}")</a>
+                                        • @d.User.FullName
+                                    </td>
+                                    <td>@d.LicenseClass</td>
+                                    <td>@d.LicenseExpiryDate.Value.ToString("dd/MM/yyyy")</td>
+                                    <td>
+                                        <span class="adm-pill @(daysLeft < 0 ? "adm-pill-red" : "adm-pill-amber")">
+                                            @(daysLeft < 0 ? $"Quá hạn {-daysLeft}d" : $"Còn {daysLeft} ngày")
+                                        </span>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+    </div>
+</div>
+
+<!-- Danh sách phiếu bảo trì -->
+<div class="adm-card">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <h3 class="adm-card-title mb-0">Phiếu bảo dưỡng &amp; sửa chữa (@Model.Tickets.Count)</h3>
+        <form method="get" class="d-flex flex-wrap gap-2">
+            <input name="keyword" value="@Model.Keyword" class="form-control form-control-sm" style="width: 200px;" placeholder="Biển số, nội dung..." />
+            <select name="status" class="form-select form-select-sm" style="width: 150px;">
+                <option value="">-- Tất cả --</option>
+                <option value="0" selected="@(Model.StatusFilter == MaintenanceStatus.Scheduled)">Đề xuất mới</option>
+                <option value="1" selected="@(Model.StatusFilter == MaintenanceStatus.InProgress)">Đang sửa xưởng</option>
+                <option value="2" selected="@(Model.StatusFilter == MaintenanceStatus.Completed)">Hoàn tất</option>
+            </select>
+            <button type="submit" class="btn btn-sm btn-tl-primary">Lọc</button>
+        </form>
+    </div>
+
+    @if (Model.Tickets.Count == 0)
+    {
+        <p class="small text-secondary mb-0">Chưa có phiếu bảo dưỡng nào phù hợp điều kiện lọc.</p>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table align-middle mb-0 small">
+                <thead class="table-light">
+                    <tr>
+                        <th>Biển số xe</th>
+                        <th>Hạng mục &amp; Mô tả</th>
+                        <th>Ngày bắt đầu</th>
+                        <th>Chi phí</th>
+                        <th>Trạng thái</th>
+                        <th class="text-end">Thao tác</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var t in Model.Tickets)
+                    {
+                        var (pill, label) = t.Status switch
+                        {
+                            MaintenanceStatus.Completed => ("adm-pill-green", "Hoàn tất"),
+                            MaintenanceStatus.InProgress => ("adm-pill-red", "Đang sửa xưởng"),
+                            _ => ("adm-pill-amber", "Chờ xử lý")
+                        };
+                        <tr>
+                            <td>
+                                <div class="fw-bold text-dark">@t.Vehicle.LicensePlate</div>
+                                <div class="text-secondary">@t.Vehicle.VehicleType.Name</div>
+                            </td>
+                            <td>
+                                <div class="fw-semibold text-dark">@t.MaintenanceType</div>
+                                <div class="text-secondary">@t.Description</div>
+                                @if (t.ReportedByUser != null)
+                                {
+                                    <div class="text-secondary fst-italic">Đề xuất bởi: @t.ReportedByUser.FullName</div>
+                                }
+                            </td>
+                            <td>@t.StartDate.ToLocalTime().ToString("dd/MM/yyyy")</td>
+                            <td class="fw-semibold">@t.Cost.ToString("N0") đ</td>
+                            <td><span class="adm-pill @pill">@label</span></td>
+                            <td class="text-end">
+                                @if (t.Status != MaintenanceStatus.Completed)
+                                {
+                                    <button type="button" class="btn btn-sm btn-success" data-bs-toggle="modal" data-bs-target="#completeMaint-@t.Id">
+                                        Hoàn tất
+                                    </button>
+                                }
+                                else
+                                {
+                                    <span class="text-secondary">@t.CompletedDate?.ToLocalTime().ToString("dd/MM/yyyy")</span>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        @foreach (var t in Model.Tickets.Where(x => x.Status != MaintenanceStatus.Completed))
+        {
+            <div class="modal fade" id="completeMaint-@t.Id" tabindex="-1" aria-hidden="true">
+                <div class="modal-dialog">
+                    <div class="modal-content">
+                        <form asp-action="Complete" asp-route-id="@t.Id" method="post">
+                            <div class="modal-header">
+                                <h5 class="modal-title fw-bold">Hoàn tất bảo trì @t.Vehicle.LicensePlate</h5>
+                                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+                            </div>
+                            <div class="modal-body">
+                                <div class="mb-3">
+                                    <label class="form-label small fw-medium">Chi phí thực tế (VNĐ)</label>
+                                    <input name="finalCost" type="number" step="50000" min="0" value="@((long)t.Cost)" class="form-control tl-form-control" />
+                                </div>
+                                @if (t.MaintenanceType.Contains("Đăng kiểm", StringComparison.OrdinalIgnoreCase))
+                                {
+                                    <div>
+                                        <label class="form-label small fw-medium">Hạn đăng kiểm mới</label>
+                                        <input name="newInspectionExpiryDate" type="date" value="@DateOnly.FromDateTime(DateTime.Today.AddMonths(12)).ToString("yyyy-MM-dd")" class="form-control tl-form-control" />
+                                    </div>
+                                }
+                            </div>
+                            <div class="modal-footer">
+                                <button type="button" class="btn btn-sm btn-tl-outline" data-bs-dismiss="modal">Đóng</button>
+                                <button type="submit" class="btn btn-sm btn-success">Xác nhận xe Sẵn sàng</button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        }
+    }
+</div>
+
+<!-- Modal Tạo phiếu bảo trì -->
+<div class="modal fade" id="newMaintenanceModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form asp-action="Create" method="post">
+                <div class="modal-header">
+                    <h5 class="modal-title fw-bold">Tạo phiếu bảo dưỡng / sửa xe</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+                </div>
+                <div class="modal-body row g-3">
+                    <div class="col-12">
+                        <label class="form-label small fw-medium" for="maintVehicleId">Phương tiện</label>
+                        <select id="maintVehicleId" name="vehicleId" asp-items="Model.VehiclesList" class="form-select tl-form-control" required></select>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-medium" for="maintType">Loại bảo dưỡng</label>
+                        <select id="maintType" name="maintenanceType" class="form-select tl-form-control" required>
+                            <option value="Bảo dưỡng định kỳ">Bảo dưỡng định kỳ</option>
+                            <option value="Sửa chữa">Sửa chữa</option>
+                            <option value="Đăng kiểm">Đăng kiểm định kỳ</option>
+                            <option value="Thay lốp">Thay lốp / Phanh</option>
+                        </select>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-medium" for="maintCost">Dự toán chi phí (VNĐ)</label>
+                        <input id="maintCost" name="cost" type="number" step="50000" min="0" value="3000000" class="form-control tl-form-control" />
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-medium" for="maintStart">Ngày bắt đầu</label>
+                        <input id="maintStart" name="startDate" type="date" value="@DateTime.Today.ToString("yyyy-MM-dd")" class="form-control tl-form-control" />
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-medium" for="maintOdo">Số ODO (km)</label>
+                        <input id="maintOdo" name="odometerKm" type="number" min="0" class="form-control tl-form-control" placeholder="Tùy chọn" />
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label small fw-medium" for="maintDesc">Mô tả chi tiết <span class="text-danger">*</span></label>
+                        <textarea id="maintDesc" name="description" rows="3" class="form-control" required placeholder="Ghi rõ hạng mục thay thế/kiểm tra..."></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-sm btn-tl-outline" data-bs-dismiss="modal">Đóng</button>
+                    <button type="submit" class="btn btn-sm btn-danger">Đưa xe vào bảo trì</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>

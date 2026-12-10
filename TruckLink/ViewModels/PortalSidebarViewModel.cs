@@ -28,4 +28,5 @@ public class PortalSidebarViewModel
     public int ShipperCompletedCount { get; set; }
     public int ShipperCancelledCount { get; set; }
     public int ShipperOpenComplaintsCount { get; set; }
+    public int ShipperUnpaidInvoicesCount { get; set; }
 }

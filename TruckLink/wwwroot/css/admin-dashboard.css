@@ -21,6 +21,7 @@
 }
 
 [data-admin-theme="dark"] {
+    color-scheme: dark;
     --adm-bg: #0b1220;
     --adm-surface: #111827;
     --adm-surface-muted: #1e293b;
@@ -833,6 +834,19 @@
 
 .adm-body .btn-tl-outline:hover {
     background-color: var(--adm-surface-muted);
+    color: var(--adm-text);
+}
+
+[data-admin-theme="dark"] body.adm-body {
+    background-color: var(--adm-bg);
+    color: var(--adm-text);
+}
+
+[data-admin-theme="dark"] .adm-sidebar,
+[data-admin-theme="dark"] .adm-topbar,
+[data-admin-theme="dark"] .adm-card {
+    background-color: var(--adm-surface);
+    border-color: var(--adm-border);
     color: var(--adm-text);
 }
 

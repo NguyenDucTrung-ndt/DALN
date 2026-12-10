@@ -46,6 +46,10 @@ public class DashboardController : Controller
             .AsNoTracking()
             .CountAsync(s => s.AssignedDriverId == driver.Id && activeStatuses.Contains(s.Status));
 
+        var pendingConfirmCount = await _dbContext.Shipments
+            .AsNoTracking()
+            .CountAsync(s => s.AssignedDriverId == driver.Id && s.Status == ShipmentStatus.Assigned);
+
         var totalVehicles = await _dbContext.Vehicles
             .AsNoTracking()
             .CountAsync(v => v.DriverId == driver.Id && !v.IsDeleted);
@@ -54,14 +58,13 @@ public class DashboardController : Controller
             .AsNoTracking()
             .CountAsync(v => v.DriverId == driver.Id && !v.IsDeleted && v.VerificationStatus == VehicleVerificationStatus.Verified);
 
-        var recentOpenShipments = await _dbContext.Shipments
+        var recentAssignedTrips = await _dbContext.Shipments
             .AsNoTracking()
-            .Include(s => s.Requirement!)
-                .ThenInclude(r => r.RequiredVehicleType)
-            .Include(s => s.Requirement!)
-                .ThenInclude(r => r.RequiredBodyType)
-            .Where(s => s.Status == ShipmentStatus.Open)
-            .OrderByDescending(s => s.CreatedAt)
+            .Include(s => s.AssignedVehicle)
+            .Include(s => s.Requirement!).ThenInclude(r => r.RequiredVehicleType)
+            .Where(s => s.AssignedDriverId == driver.Id && s.Status != ShipmentStatus.Cancelled)
+            .OrderByDescending(s => activeStatuses.Contains(s.Status))
+            .ThenByDescending(s => s.AssignedAt ?? s.CreatedAt)
             .Take(5)
             .ToListAsync();
 
@@ -75,15 +78,19 @@ public class DashboardController : Controller
         var vm = new DriverDashboardViewModel
         {
             FullName = driver.User.FullName,
+            EmployeeCode = driver.EmployeeCode,
+            BaseDepot = driver.BaseDepot,
+            LicenseClass = driver.LicenseClass,
             AvatarUrl = driver.User.AvatarUrl,
             VerificationStatus = driver.VerificationStatus,
             RejectionReason = driver.RejectionReason,
             ActiveTripsCount = activeTripsCount,
+            PendingConfirmCount = pendingConfirmCount,
             CompletedTripsCount = driver.CompletedTripsCount,
             TotalVehiclesCount = totalVehicles,
             VerifiedVehiclesCount = verifiedVehicles,
             AverageRating = driver.AverageRating,
-            RecentOpenShipments = recentOpenShipments,
+            RecentAssignedTrips = recentAssignedTrips,
             RecentNotifications = recentNotifications
         };
 

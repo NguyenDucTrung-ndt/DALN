@@ -53,6 +53,7 @@ public class ShipmentLifecycleService : IShipmentLifecycleService
     {
         var shipment = await _dbContext.Shipments
             .Include(s => s.AssignedDriver)
+            .Include(s => s.AssignedVehicle)
             .Include(s => s.Shipper)
             .FirstOrDefaultAsync(s => s.Id == shipmentId, cancellationToken);
 
@@ -91,6 +92,24 @@ public class ShipmentLifecycleService : IShipmentLifecycleService
 
         shipment.Status = targetStatus;
         shipment.UpdatedAt = now;
+
+        if (targetStatus == ShipmentStatus.GoingToPickup)
+        {
+            if (shipment.AssignedVehicle != null && shipment.AssignedVehicle.OperationalStatus != VehicleOperationalStatus.Maintenance)
+            {
+                shipment.AssignedVehicle.OperationalStatus = VehicleOperationalStatus.OnTrip;
+                shipment.AssignedVehicle.UpdatedAt = now;
+            }
+            if (shipment.AssignedDriver != null && shipment.AssignedDriver.AvailabilityStatus != DriverAvailabilityStatus.OnLeave)
+            {
+                shipment.AssignedDriver.AvailabilityStatus = DriverAvailabilityStatus.OnTrip;
+                shipment.AssignedDriver.UpdatedAt = now;
+            }
+        }
+        else if (targetStatus == ShipmentStatus.Delivered)
+        {
+            await ReleaseFleetIfIdleAsync(shipment, now, cancellationToken);
+        }
 
         var (_, newLabel) = ShipmentStatusHelper.GetBadge(targetStatus);
         var effectiveNote = string.IsNullOrWhiteSpace(note)
@@ -132,7 +151,9 @@ public class ShipmentLifecycleService : IShipmentLifecycleService
         var shipment = await _dbContext.Shipments
             .Include(s => s.Shipper)
             .Include(s => s.AssignedDriver)
+            .Include(s => s.AssignedVehicle)
             .Include(s => s.Bookings)
+            .Include(s => s.Invoice)
             .FirstOrDefaultAsync(s => s.Id == shipmentId, cancellationToken);
 
         if (shipment == null)
@@ -167,6 +188,26 @@ public class ShipmentLifecycleService : IShipmentLifecycleService
         {
             shipment.AssignedDriver.CompletedTripsCount += 1;
             shipment.AssignedDriver.UpdatedAt = now;
+        }
+
+        await ReleaseFleetIfIdleAsync(shipment, now, cancellationToken);
+
+        // Tự động phát hành Hóa đơn công nợ khi chuyến hoàn thành
+        if (shipment.Invoice == null)
+        {
+            var amount = shipment.FinalPrice ?? shipment.OfferedPrice;
+            _dbContext.Invoices.Add(new Invoice
+            {
+                InvoiceNumber = $"INV-{now:yyyyMM}-{shipment.Id:D4}",
+                ShipmentId = shipment.Id,
+                ShipperId = shipment.ShipperId,
+                Amount = amount,
+                PaidAmount = 0m,
+                Status = PaymentStatus.Unpaid,
+                IssuedAt = now,
+                DueDate = now.AddDays(15),
+                Note = $"Hóa đơn vận chuyển tự động cho đơn {shipment.ShipmentCode}."
+            });
         }
 
         _dbContext.ShipmentStatusHistories.Add(new ShipmentStatusHistory
@@ -301,5 +342,44 @@ public class ShipmentLifecycleService : IShipmentLifecycleService
         }
 
         return new LifecycleResult(true, "Đã gửi báo cáo sự cố/khiếu nại để Quản trị viên xem xét.");
+    }
+
+    private async Task ReleaseFleetIfIdleAsync(Shipment currentShipment, DateTime now, CancellationToken ct)
+    {
+        var busyStatuses = new[]
+        {
+            ShipmentStatus.Assigned,
+            ShipmentStatus.GoingToPickup,
+            ShipmentStatus.PickedUp,
+            ShipmentStatus.InTransit
+        };
+
+        if (currentShipment.AssignedVehicle != null &&
+            currentShipment.AssignedVehicle.OperationalStatus == VehicleOperationalStatus.OnTrip)
+        {
+            var hasOtherVehicleTrips = await _dbContext.Shipments
+                .AnyAsync(s => s.Id != currentShipment.Id &&
+                               s.AssignedVehicleId == currentShipment.AssignedVehicle.Id &&
+                               busyStatuses.Contains(s.Status), ct);
+            if (!hasOtherVehicleTrips)
+            {
+                currentShipment.AssignedVehicle.OperationalStatus = VehicleOperationalStatus.Ready;
+                currentShipment.AssignedVehicle.UpdatedAt = now;
+            }
+        }
+
+        if (currentShipment.AssignedDriver != null &&
+            currentShipment.AssignedDriver.AvailabilityStatus == DriverAvailabilityStatus.OnTrip)
+        {
+            var hasOtherDriverTrips = await _dbContext.Shipments
+                .AnyAsync(s => s.Id != currentShipment.Id &&
+                               s.AssignedDriverId == currentShipment.AssignedDriver.Id &&
+                               busyStatuses.Contains(s.Status), ct);
+            if (!hasOtherDriverTrips)
+            {
+                currentShipment.AssignedDriver.AvailabilityStatus = DriverAvailabilityStatus.Available;
+                currentShipment.AssignedDriver.UpdatedAt = now;
+            }
+        }
     }
 }

@@ -1,22 +1,21 @@
 @model IReadOnlyList<Vehicle>
 @{
-    ViewData["Title"] = "Quản lý Phương tiện";
+    ViewData["Title"] = "Xe công ty được giao";
 }
 
 <div class="d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-2 mb-4">
     <div>
-        <h1 class="h4 fw-bold text-dark mb-1">Danh sách phương tiện của bạn</h1>
-        <p class="text-secondary small mb-0">Bạn có thể đăng ký nhiều phương tiện; chỉ xe ở trạng thái Đã xác minh mới đủ điều kiện nhận chuyến.</p>
+        <h1 class="h4 fw-bold text-dark mb-1">Xe công ty phụ trách</h1>
+        <p class="text-secondary small mb-0">Thông tin xe được phân công, hạn đăng kiểm và gửi yêu cầu bảo dưỡng kỹ thuật.</p>
     </div>
-    <a class="btn btn-tl-primary" asp-action="Create">+ Thêm phương tiện</a>
+    <a class="btn btn-sm btn-tl-outline" asp-area="Driver" asp-controller="Trips" asp-action="Index">Xem lệnh điều xe</a>
 </div>
 
 @if (Model.Count == 0)
 {
-    <div class="tl-card p-5 text-center">
-        <h2 class="h5 fw-bold text-dark mb-2">Bạn chưa đăng ký phương tiện nào</h2>
-        <p class="text-secondary small mb-3">Hãy thêm ít nhất một phương tiện kèm giấy đăng ký và đăng kiểm để Admin kiểm duyệt.</p>
-        <a class="btn btn-tl-primary" asp-action="Create">Đăng ký phương tiện đầu tiên</a>
+    <div class="ptl-card p-5 text-center">
+        <h2 class="h5 fw-bold text-dark mb-2">Bạn hiện chưa được gán xe cố định</h2>
+        <p class="text-secondary small mb-0">Điều phối viên sẽ phân công phương tiện phù hợp từ đội xe công ty cho từng chuyến hàng trong mục Lệnh điều xe.</p>
     </div>
 }
 else
@@ -24,50 +23,79 @@ else
     <div class="row g-3">
         @foreach (var v in Model)
         {
-            var (badgeClass, badgeText) = v.VerificationStatus switch
+            var (opClass, opText) = v.OperationalStatus switch
             {
-                VehicleVerificationStatus.Verified => ("bg-success", "Đã xác minh"),
-                VehicleVerificationStatus.Rejected => ("bg-danger", "Bị từ chối"),
-                VehicleVerificationStatus.Locked => ("bg-dark", "Bị khóa"),
-                _ => ("bg-warning text-dark", "Chờ xác minh")
+                VehicleOperationalStatus.OnTrip => ("bg-info text-dark", "Đang chạy chuyến"),
+                VehicleOperationalStatus.Maintenance => ("bg-danger", "Đang bảo trì"),
+                VehicleOperationalStatus.Inactive => ("bg-dark", "Ngưng hoạt động"),
+                _ => ("bg-success", "Sẵn sàng")
             };
 
+            var openTickets = v.Maintenances.Count;
+
             <div class="col-md-6 col-xl-4">
-                <div class="tl-card p-4 h-100 d-flex flex-column justify-content-between">
+                <div class="ptl-card p-4 h-100 d-flex flex-column justify-content-between">
                     <div>
                         <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
                             <span class="h5 fw-bold text-dark mb-0">@v.LicensePlate</span>
-                            <span class="badge @badgeClass">@badgeText</span>
+                            <span class="badge @opClass">@opText</span>
                         </div>
-                        <div class="small text-secondary mb-3">
-                            <div><strong>Loại xe:</strong> @v.VehicleType.Name</div>
-                            <div><strong>Kiểu thùng:</strong> @v.BodyType.Name</div>
-                            <div><strong>Tải trọng:</strong> @v.PayloadCapacityTons.ToString("0.##") tấn</div>
-                            @if (v.ContainerSizeFeet.HasValue)
+                        <div class="small text-secondary mb-3 d-grid gap-1">
+                            <div><strong>Loại xe:</strong> @v.VehicleType.Name • @v.BodyType.Name</div>
+                            <div><strong>Tải trọng:</strong> @v.PayloadCapacityTons.ToString("0.##") tấn @(v.ContainerSizeFeet.HasValue ? $"({v.ContainerSizeFeet}ft)" : "")</div>
+                            <div><strong>Bãi xe:</strong> @(v.HomeDepot ?? "-") • <strong>ODO:</strong> @v.CurrentOdometerKm.ToString("N0") km</div>
+                            <div><strong>Hạn đăng kiểm:</strong> @(v.InspectionExpiryDate?.ToString("dd/MM/yyyy") ?? "-")</div>
+                            @if (openTickets > 0)
                             {
-                                <div><strong>Container:</strong> @v.ContainerSizeFeet feet</div>
-                            }
-                            @if (!string.IsNullOrWhiteSpace(v.RejectionReason))
-                            {
-                                <div class="text-danger mt-1"><strong>Lý do:</strong> @v.RejectionReason</div>
+                                <div class="text-warning fw-semibold">Đang có @openTickets phiếu bảo dưỡng chờ xử lý</div>
                             }
                         </div>
                     </div>
 
                     <div class="d-flex flex-wrap gap-2 pt-2 border-top">
                         <a class="btn btn-sm btn-outline-primary" asp-action="Details" asp-route-id="@v.Id">Chi tiết</a>
-                        @if (v.VerificationStatus != VehicleVerificationStatus.Locked)
-                        {
-                            <a class="btn btn-sm btn-outline-secondary" asp-action="Edit" asp-route-id="@v.Id">Sửa</a>
-                        }
-                        <form asp-action="ToggleAvailability" asp-route-id="@v.Id" method="post" class="d-inline">
-                            <button type="submit" class="btn btn-sm @(v.IsAvailable ? "btn-outline-success" : "btn-outline-warning")">
-                                @(v.IsAvailable ? "Đang sẵn sàng" : "Tạm nghỉ")
-                            </button>
-                        </form>
-                        <form asp-action="Delete" asp-route-id="@v.Id" method="post" class="d-inline"
-                              onsubmit="return confirm('Xác nhận xóa phương tiện @v.LicensePlate?');">
-                            <button type="submit" class="btn btn-sm btn-outline-danger">Xóa</button>
+                        <button type="button"
+                                class="btn btn-sm btn-outline-danger"
+                                data-bs-toggle="modal"
+                                data-bs-target="#reportMaintModal-@v.Id">
+                            Báo hỏng / Bảo dưỡng
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="modal fade" id="reportMaintModal-@v.Id" tabindex="-1" aria-hidden="true">
+                <div class="modal-dialog">
+                    <div class="modal-content">
+                        <form asp-action="ReportMaintenance" method="post">
+                            <input type="hidden" name="vehicleId" value="@v.Id" />
+                            <div class="modal-header">
+                                <h5 class="modal-title fw-bold">Báo hỏng / Đề xuất bảo dưỡng @v.LicensePlate</h5>
+                                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+                            </div>
+                            <div class="modal-body">
+                                <div class="mb-3">
+                                    <label class="form-label small fw-medium">Loại bảo dưỡng / sự cố</label>
+                                    <select name="maintenanceType" class="form-select tl-form-control" required>
+                                        <option value="Sửa chữa khẩn cấp">Sửa chữa khẩn cấp</option>
+                                        <option value="Bảo dưỡng định kỳ">Bảo dưỡng định kỳ</option>
+                                        <option value="Thay lốp / Phanh">Thay lốp / Kiểm tra phanh</option>
+                                        <option value="Đăng kiểm">Sắp hết hạn đăng kiểm</option>
+                                    </select>
+                                </div>
+                                <div class="mb-3">
+                                    <label class="form-label small fw-medium">Số km ODO hiện tại</label>
+                                    <input name="odometerKm" type="number" min="@v.CurrentOdometerKm" value="@v.CurrentOdometerKm" class="form-control tl-form-control" />
+                                </div>
+                                <div>
+                                    <label class="form-label small fw-medium">Mô tả chi tiết tình trạng <span class="text-danger">*</span></label>
+                                    <textarea name="description" rows="3" class="form-control" required maxlength="1000" placeholder="VD: Lốp sau bên phải mòn, phanh kêu khi xuống dốc..."></textarea>
+                                </div>
+                            </div>
+                            <div class="modal-footer">
+                                <button type="button" class="btn btn-sm btn-tl-outline" data-bs-dismiss="modal">Đóng</button>
+                                <button type="submit" class="btn btn-sm btn-danger">Gửi bộ phận kỹ thuật</button>
+                            </div>
                         </form>
                     </div>
                 </div>

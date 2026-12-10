@@ -1,0 +1,144 @@
+@model TruckLink.Models.Entities.Shipment
+@using TruckLink.Helpers
+@using TruckLink.Models.Enums
+@{
+    Layout = null;
+    var effectiveFare = Model.FinalPrice ?? Model.OfferedPrice;
+    var backUrl = ViewBag.BackUrl as string ?? "/";
+}
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Phiếu Vận Đơn - @Model.ShipmentCode</title>
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <style>
+        body { background: #f1f5f9; font-family: "Be Vietnam Pro", system-ui, -apple-system, sans-serif; color: #0f172a; }
+        .waybill-sheet { max-width: 860px; margin: 24px auto; background: #fff; border: 1px solid #cbd5e1; border-radius: 10px; padding: 32px; box-shadow: 0 8px 24px rgba(15,23,42,.08); }
+        .wb-box { border: 1px solid #cbd5e1; border-radius: 8px; padding: 12px 16px; }
+        .wb-sign { min-height: 90px; border: 1px dashed #94a3b8; border-radius: 8px; padding: 10px; text-align: center; }
+        @@media print {
+            body { background: #fff; }
+            .no-print { display: none !important; }
+            .waybill-sheet { margin: 0; border: none; box-shadow: none; border-radius: 0; max-width: 100%; padding: 12px; }
+        }
+    </style>
+</head>
+<body>
+    <div class="container py-3">
+        <div class="d-flex justify-content-between align-items-center mb-3 no-print" style="max-width: 860px; margin: 0 auto;">
+            <a href="@backUrl" class="btn btn-sm btn-outline-secondary">← Quay lại</a>
+            <button type="button" onclick="window.print()" class="btn btn-sm btn-primary fw-semibold">In Phiếu Vận Đơn / Lệnh Điều Xe (A4)</button>
+        </div>
+
+        <div class="waybill-sheet">
+            <div class="d-flex justify-content-between align-items-start border-bottom pb-3 mb-3">
+                <div>
+                    <div class="h4 fw-bold text-primary mb-1">TRUCKLINK LOGISTICS</div>
+                    <div class="small text-secondary">Công ty Vận tải Hàng hóa Đường bộ • Đội xe 50+ Đầu xe Bắc - Trung - Nam</div>
+                    <div class="small text-secondary">Hotline Điều phối 24/7: 1900 6868 • MST: 0318999999</div>
+                </div>
+                <div class="text-end">
+                    <div class="h5 fw-bold mb-1">PHIẾU VẬN ĐƠN / LỆNH ĐIỀU XE</div>
+                    <div class="small">Mã vận đơn: <strong>@Model.ShipmentCode</strong></div>
+                    <div class="small text-secondary">Ngày lập: @DateTime.Now.ToString("dd/MM/yyyy HH:mm")</div>
+                </div>
+            </div>
+
+            <div class="row g-3 mb-3 small">
+                <div class="col-md-6">
+                    <div class="wb-box h-100">
+                        <div class="fw-bold text-uppercase text-secondary mb-1">Bên Gửi Hàng (Khách hàng)</div>
+                        <div class="fw-bold text-dark">@(Model.Shipper.CompanyName ?? Model.Shipper.User.FullName)</div>
+                        <div>Điện thoại: @Model.Shipper.ContactPhone</div>
+                        <div>Địa chỉ: @Model.Shipper.BusinessAddress</div>
+                    </div>
+                </div>
+                <div class="col-md-6">
+                    <div class="wb-box h-100">
+                        <div class="fw-bold text-uppercase text-secondary mb-1">Thông Tin Điều Xe Thực Hiện</div>
+                        @if (Model.AssignedVehicle != null && Model.AssignedDriver != null)
+                        {
+                            <div>Xe tải: <strong>@Model.AssignedVehicle.LicensePlate</strong> (@Model.AssignedVehicle.VehicleType.Name • @Model.AssignedVehicle.BodyType.Name)</div>
+                            <div>Tài xế: <strong>@Model.AssignedDriver.User.FullName</strong> (@(Model.AssignedDriver.EmployeeCode ?? "NV")) • GPLX @(Model.AssignedDriver.LicenseClass ?? "-")</div>
+                            <div>SĐT Tài xế: @Model.AssignedDriver.User.PhoneNumber</div>
+                        }
+                        else
+                        {
+                            <div class="text-secondary">Chờ Điều phối viên phân công xe và tài xế.</div>
+                        }
+                    </div>
+                </div>
+            </div>
+
+            <div class="wb-box mb-3 small">
+                <div class="row g-2">
+                    <div class="col-md-6">
+                        <div class="fw-bold text-success">ĐIỂM LẤY HÀNG (A) • @Model.PickupProvince</div>
+                        <div>@Model.PickupAddress</div>
+                        <div class="text-secondary">Thời gian lấy: @Model.PickupTime.ToString("dd/MM/yyyy HH:mm")</div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="fw-bold text-danger">ĐIỂM GIAO HÀNG (B) • @Model.DeliveryProvince</div>
+                        <div>@Model.DeliveryAddress</div>
+                        <div class="text-secondary">Dự kiến giao: @Model.ExpectedDeliveryTime.ToString("dd/MM/yyyy HH:mm")</div>
+                    </div>
+                </div>
+            </div>
+
+            <table class="table table-bordered table-sm small mb-3">
+                <thead class="table-light">
+                    <tr>
+                        <th>Tên hàng hóa</th>
+                        <th>Loại hàng</th>
+                        <th class="text-end">Số lượng</th>
+                        <th class="text-end">Trọng lượng</th>
+                        <th class="text-end">Cự ly</th>
+                        <th class="text-end">Giá cước (VNĐ)</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td class="fw-semibold">@Model.CargoName</td>
+                        <td>@Model.CargoType</td>
+                        <td class="text-end">@(Model.Quantity.HasValue ? $"{Model.Quantity} {Model.QuantityUnit}" : "-")</td>
+                        <td class="text-end">@Model.WeightTons.ToString("0.##") tấn</td>
+                        <td class="text-end">@(Model.EstimatedDistanceKm.HasValue ? $"{Model.EstimatedDistanceKm:0.#} km" : "-")</td>
+                        <td class="text-end fw-bold text-primary">@effectiveFare.ToString("N0") đ</td>
+                    </tr>
+                </tbody>
+            </table>
+
+            <div class="small mb-4">
+                <div><strong>Ghi chú / Yêu cầu đặc biệt:</strong> @(string.Join(" | ", new[] { Model.Notes, Model.Requirement?.SpecialRequirements }.Where(x => !string.IsNullOrWhiteSpace(x))))</div>
+                @if (Model.Invoice != null)
+                {
+                    <div class="mt-1"><strong>Hóa đơn:</strong> @Model.Invoice.InvoiceNumber • Trạng thái: @Model.Invoice.Status (Đã thu @Model.Invoice.PaidAmount.ToString("N0") / @Model.Invoice.Amount.ToString("N0") đ)</div>
+                }
+            </div>
+
+            <div class="row g-3 small">
+                <div class="col-4">
+                    <div class="wb-sign">
+                        <div class="fw-bold">ĐẠI DIỆN ĐIỀU PHỐI</div>
+                        <div class="text-secondary">(Ký, ghi rõ họ tên)</div>
+                    </div>
+                </div>
+                <div class="col-4">
+                    <div class="wb-sign">
+                        <div class="fw-bold">TÀI XẾ NHẬN LỆNH</div>
+                        <div class="text-secondary">(Ký, xác nhận nguyên đai kiện)</div>
+                    </div>
+                </div>
+                <div class="col-4">
+                    <div class="wb-sign">
+                        <div class="fw-bold">KHÁCH HÀNG / NGƯỜI NHẬN</div>
+                        <div class="text-secondary">(Ký, xác nhận bàn giao)</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</body>
+</html>

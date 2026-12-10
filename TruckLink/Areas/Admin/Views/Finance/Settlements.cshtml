@@ -1,0 +1,94 @@
+@model AdminSettlementsViewModel
+@{
+    ViewData["Title"] = "Bảng lương Tài xế";
+    ViewBag.FinanceTab = "Settlements";
+}
+
+<partial name="_FinanceTabs" />
+
+<div class="adm-card mb-3">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <div>
+            <h2 class="adm-card-title mb-0">Bảng lương &amp; Phụ cấp Tài xế Tháng @Model.Month/@Model.Year</h2>
+            <div class="small text-secondary">Tổng chi trả: <strong>@Model.TotalPayrollAmount.ToString("N0") VNĐ</strong> • Đã thanh toán: <strong>@Model.PaidCount / @Model.Settlements.Count</strong> tài xế</div>
+        </div>
+        <div class="d-flex flex-wrap gap-2">
+            <form method="get" class="d-flex gap-2">
+                <select name="month" class="form-select form-select-sm" style="width: 110px;">
+                    @for (var m = 1; m <= 12; m++)
+                    {
+                        <option value="@m" selected="@(m == Model.Month)">Tháng @m</option>
+                    }
+                </select>
+                <input name="year" type="number" value="@Model.Year" class="form-control form-control-sm" style="width: 85px;" />
+                <button type="submit" class="btn btn-sm btn-tl-outline">Xem kỳ</button>
+            </form>
+            <form asp-action="GenerateMonthly" method="post">
+                <input type="hidden" name="year" value="@Model.Year" />
+                <input type="hidden" name="month" value="@Model.Month" />
+                <button type="submit" class="adm-btn-primary border-0">Tính bảng lương tháng @Model.Month/@Model.Year</button>
+            </form>
+        </div>
+    </div>
+</div>
+
+<div class="adm-card">
+    @if (Model.Settlements.Count == 0)
+    {
+        <p class="small text-secondary mb-0">Chưa có bảng lương cho tháng @Model.Month/@Model.Year. Nhấn nút <strong>Tính bảng lương</strong> ở trên để tổng hợp tự động cho toàn bộ đội ngũ tài xế.</p>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table align-middle mb-0 small">
+                <thead class="table-light">
+                    <tr>
+                        <th>Mã NV</th>
+                        <th>Tài xế</th>
+                        <th class="text-end">Chuyến HT</th>
+                        <th class="text-end">Cự ly (km)</th>
+                        <th class="text-end">Lương CB</th>
+                        <th class="text-end">Phụ cấp chuyến</th>
+                        <th class="text-end">Tổng thực lĩnh</th>
+                        <th>Trạng thái</th>
+                        <th class="text-end">Thao tác</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var s in Model.Settlements)
+                    {
+                        <tr>
+                            <td class="fw-bold text-primary">@(s.Driver.EmployeeCode ?? $"#{s.DriverId}")</td>
+                            <td>
+                                <div class="fw-semibold text-dark">@s.Driver.User.FullName</div>
+                                <div class="text-secondary">@s.Driver.BaseDepot</div>
+                            </td>
+                            <td class="text-end">@s.CompletedTrips</td>
+                            <td class="text-end">@s.TotalDistanceKm.ToString("0.#")</td>
+                            <td class="text-end">@s.BaseSalary.ToString("N0") đ</td>
+                            <td class="text-end">@s.TripAllowanceTotal.ToString("N0") đ</td>
+                            <td class="text-end fw-bold text-primary">@s.TotalPayable.ToString("N0") đ</td>
+                            <td>
+                                <span class="adm-pill @(s.Status == SettlementStatus.Paid ? "adm-pill-green" : "adm-pill-amber")">
+                                    @(s.Status == SettlementStatus.Paid ? "Đã chi trả" : "Chờ chi trả")
+                                </span>
+                            </td>
+                            <td class="text-end">
+                                @if (s.Status != SettlementStatus.Paid)
+                                {
+                                    <form asp-action="MarkSettlementPaid" asp-route-id="@s.Id" method="post" class="d-inline">
+                                        <button type="submit" class="btn btn-sm btn-success">Chi trả</button>
+                                    </form>
+                                }
+                                else
+                                {
+                                    <span class="text-secondary">@s.PaidAt?.ToLocalTime().ToString("dd/MM/yyyy")</span>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>

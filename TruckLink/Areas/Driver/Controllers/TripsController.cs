@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using TruckLink.Areas.Driver.ViewModels;
 using TruckLink.Constants;
 using TruckLink.Data;
+using TruckLink.Models.Entities;
 using TruckLink.Models.Enums;
 using TruckLink.Services.Interfaces;
 
@@ -15,17 +16,20 @@ namespace TruckLink.Areas.Driver.Controllers;
 public class TripsController : Controller
 {
     private readonly ApplicationDbContext _dbContext;
-    private readonly IBookingService _bookingService;
+    private readonly IDispatchService _dispatchService;
     private readonly IShipmentLifecycleService _lifecycleService;
+    private readonly IFileStorageService _fileStorageService;
 
     public TripsController(
         ApplicationDbContext dbContext,
-        IBookingService bookingService,
-        IShipmentLifecycleService lifecycleService)
+        IDispatchService dispatchService,
+        IShipmentLifecycleService lifecycleService,
+        IFileStorageService fileStorageService)
     {
         _dbContext = dbContext;
-        _bookingService = bookingService;
+        _dispatchService = dispatchService;
         _lifecycleService = lifecycleService;
+        _fileStorageService = fileStorageService;
     }
 
     [HttpGet]
@@ -64,7 +68,7 @@ public class TripsController : Controller
             .OrderByDescending(b => b.BookedAt)
             .ToListAsync();
 
-        Models.Entities.Shipment? selectedShipment = null;
+        Shipment? selectedShipment = null;
         if (bookings.Count > 0)
         {
             var targetShipmentId = selectedId.HasValue && bookings.Any(b => b.ShipmentId == selectedId.Value)
@@ -73,18 +77,14 @@ public class TripsController : Controller
 
             selectedShipment = await _dbContext.Shipments
                 .AsNoTracking()
-                .Include(s => s.Shipper)
-                    .ThenInclude(sh => sh.User)
-                .Include(s => s.AssignedVehicle!)
-                    .ThenInclude(v => v.VehicleType)
-                .Include(s => s.AssignedVehicle!)
-                    .ThenInclude(v => v.BodyType)
-                .Include(s => s.Requirement!)
-                    .ThenInclude(r => r.RequiredVehicleType)
-                .Include(s => s.Requirement!)
-                    .ThenInclude(r => r.RequiredBodyType)
+                .Include(s => s.Shipper).ThenInclude(sh => sh.User)
+                .Include(s => s.AssignedVehicle!).ThenInclude(v => v.VehicleType)
+                .Include(s => s.AssignedVehicle!).ThenInclude(v => v.BodyType)
+                .Include(s => s.Requirement!).ThenInclude(r => r.RequiredVehicleType)
+                .Include(s => s.Requirement!).ThenInclude(r => r.RequiredBodyType)
                 .Include(s => s.StatusHistories.OrderByDescending(h => h.ChangedAt))
                 .Include(s => s.Bookings.OrderByDescending(b => b.BookedAt))
+                .Include(s => s.Expenses.OrderByDescending(e => e.ExpenseDate))
                 .FirstOrDefaultAsync(s => s.Id == targetShipmentId);
         }
 
@@ -98,7 +98,15 @@ public class TripsController : Controller
 
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Accept(int shipmentId, int vehicleId, string? rowVersionBase64)
+    public IActionResult Accept(int shipmentId, int vehicleId, string? rowVersionBase64)
+    {
+        TempData["ErrorMessage"] = "Chức năng tự nhận chuyến trên sàn đã đóng theo mô hình đội xe công ty. Vui lòng đợi Điều phối viên giao lệnh.";
+        return RedirectToAction(nameof(Index));
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> ConfirmAssignment(int id)
     {
         var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
         if (string.IsNullOrWhiteSpace(userId))
@@ -106,29 +114,75 @@ public class TripsController : Controller
             return Challenge();
         }
 
-        byte[]? rowVersion = null;
-        if (!string.IsNullOrWhiteSpace(rowVersionBase64))
+        var result = await _dispatchService.DriverConfirmAssignmentAsync(id, userId);
+        TempData[result.Succeeded ? "SuccessMessage" : "ErrorMessage"] = result.Message;
+        return RedirectToAction(nameof(Index), new { selectedId = id });
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> AddExpense(
+        int id,
+        ExpenseCategory category,
+        decimal amount,
+        string? note,
+        IFormFile? receiptImage)
+    {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrWhiteSpace(userId))
+        {
+            return Challenge();
+        }
+
+        var shipment = await _dbContext.Shipments
+            .Include(s => s.AssignedDriver)
+            .FirstOrDefaultAsync(s => s.Id == id);
+
+        if (shipment == null)
+        {
+            return NotFound();
+        }
+
+        if (shipment.AssignedDriver == null || shipment.AssignedDriver.UserId != userId)
+        {
+            return Forbid();
+        }
+
+        if (amount <= 0)
+        {
+            TempData["ErrorMessage"] = "Số tiền chi phí phải lớn hơn 0.";
+            return RedirectToAction(nameof(Index), new { selectedId = id });
+        }
+
+        string? receiptUrl = null;
+        if (receiptImage != null && receiptImage.Length > 0)
         {
             try
             {
-                rowVersion = Convert.FromBase64String(rowVersionBase64);
+                receiptUrl = await _fileStorageService.SavePublicImageAsync(receiptImage, "expenses");
             }
-            catch (FormatException)
+            catch (InvalidOperationException ex)
             {
-                TempData["ErrorMessage"] = "Phiên dữ liệu chuyến hàng không hợp lệ. Vui lòng tải lại trang.";
-                return RedirectToAction("Details", "Marketplace", new { area = AppRoles.Driver, id = shipmentId });
+                TempData["ErrorMessage"] = ex.Message;
+                return RedirectToAction(nameof(Index), new { selectedId = id });
             }
         }
 
-        var result = await _bookingService.AcceptShipmentAsync(shipmentId, vehicleId, userId, rowVersion);
-        if (!result.Succeeded)
+        _dbContext.TripExpenses.Add(new TripExpense
         {
-            TempData["ErrorMessage"] = result.Message;
-            return RedirectToAction("Details", "Marketplace", new { area = AppRoles.Driver, id = shipmentId });
-        }
+            ShipmentId = shipment.Id,
+            Category = category,
+            Amount = amount,
+            Note = note?.Trim(),
+            ReceiptImageUrl = receiptUrl,
+            RecordedByUserId = userId,
+            ExpenseDate = DateTime.UtcNow,
+            CreatedAt = DateTime.UtcNow
+        });
 
-        TempData["SuccessMessage"] = result.Message;
-        return RedirectToAction(nameof(Details), new { id = shipmentId });
+        await _dbContext.SaveChangesAsync();
+        TempData["SuccessMessage"] = $"Đã ghi nhận chi phí {amount:N0} VNĐ cho chuyến {shipment.ShipmentCode}.";
+        return RedirectToAction(nameof(Index), new { selectedId = id });
     }
 
     [HttpGet]
@@ -146,18 +200,14 @@ public class TripsController : Controller
 
         var shipment = await _dbContext.Shipments
             .AsNoTracking()
-            .Include(s => s.Shipper)
-                .ThenInclude(sh => sh.User)
-            .Include(s => s.AssignedVehicle!)
-                .ThenInclude(v => v.VehicleType)
-            .Include(s => s.AssignedVehicle!)
-                .ThenInclude(v => v.BodyType)
-            .Include(s => s.Requirement!)
-                .ThenInclude(r => r.RequiredVehicleType)
-            .Include(s => s.Requirement!)
-                .ThenInclude(r => r.RequiredBodyType)
+            .Include(s => s.Shipper).ThenInclude(sh => sh.User)
+            .Include(s => s.AssignedVehicle!).ThenInclude(v => v.VehicleType)
+            .Include(s => s.AssignedVehicle!).ThenInclude(v => v.BodyType)
+            .Include(s => s.Requirement!).ThenInclude(r => r.RequiredVehicleType)
+            .Include(s => s.Requirement!).ThenInclude(r => r.RequiredBodyType)
             .Include(s => s.StatusHistories.OrderByDescending(h => h.ChangedAt))
             .Include(s => s.Bookings.OrderByDescending(b => b.BookedAt))
+            .Include(s => s.Expenses.OrderByDescending(e => e.ExpenseDate))
             .FirstOrDefaultAsync(s => s.Id == id);
 
         if (shipment == null)
@@ -171,6 +221,42 @@ public class TripsController : Controller
         }
 
         return View(shipment);
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> Waybill(int id)
+    {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        var driver = await _dbContext.Drivers.AsNoTracking().FirstOrDefaultAsync(d => d.UserId == userId);
+        if (driver == null)
+        {
+            return NotFound();
+        }
+
+        var shipment = await _dbContext.Shipments
+            .AsNoTracking()
+            .Include(s => s.Shipper).ThenInclude(sh => sh.User)
+            .Include(s => s.AssignedDriver!).ThenInclude(d => d.User)
+            .Include(s => s.AssignedVehicle!).ThenInclude(v => v.VehicleType)
+            .Include(s => s.AssignedVehicle!).ThenInclude(v => v.BodyType)
+            .Include(s => s.Requirement!).ThenInclude(r => r.RequiredVehicleType)
+            .Include(s => s.Requirement!).ThenInclude(r => r.RequiredBodyType)
+            .Include(s => s.Bookings)
+            .Include(s => s.Invoice)
+            .FirstOrDefaultAsync(s => s.Id == id);
+
+        if (shipment == null)
+        {
+            return NotFound();
+        }
+
+        if (shipment.AssignedDriverId != driver.Id && !shipment.Bookings.Any(b => b.DriverId == driver.Id))
+        {
+            return Forbid();
+        }
+
+        ViewBag.BackUrl = Url.Action(nameof(Index), new { selectedId = shipment.Id });
+        return View("~/Views/Shared/Waybill.cshtml", shipment);
     }
 
     [HttpPost]

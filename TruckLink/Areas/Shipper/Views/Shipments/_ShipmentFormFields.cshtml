@@ -170,6 +170,10 @@
         <label asp-for="OfferedPrice" class="form-label fw-medium"></label>
         <input asp-for="OfferedPrice" type="number" step="50000" min="50000" class="form-control tl-form-control" placeholder="VD: 5500000" />
         <span asp-validation-for="OfferedPrice" class="text-danger small"></span>
+        <div id="tl-quote-box" class="small text-primary mt-1 d-none">
+            <span id="tl-quote-text"></span>
+            <button type="button" id="tl-apply-quote-btn" class="btn btn-link btn-sm p-0 ms-1 fw-semibold text-decoration-none">Áp dụng</button>
+        </div>
     </div>
 
     <div class="col-12">

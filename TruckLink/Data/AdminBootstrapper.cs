@@ -18,7 +18,7 @@ public static class AdminBootstrapper
         var roleManager = scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole>>();
         var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
 
-        foreach (var roleName in new[] { AppRoles.Driver, AppRoles.Shipper, AppRoles.Admin })
+        foreach (var roleName in new[] { AppRoles.Driver, AppRoles.Shipper, AppRoles.Admin, AppRoles.Dispatcher })
         {
             if (!await roleManager.RoleExistsAsync(roleName))
             {

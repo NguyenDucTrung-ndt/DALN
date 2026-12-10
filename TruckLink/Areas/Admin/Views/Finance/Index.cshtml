@@ -1,0 +1,135 @@
+@model AdminFinanceOverviewViewModel
+@using TruckLink.Helpers
+@{
+    ViewData["Title"] = "Tài chính & Lợi nhuận";
+    ViewBag.FinanceTab = "Index";
+}
+
+<partial name="_FinanceTabs" />
+
+<div class="adm-card mb-3">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <h2 class="adm-card-title mb-0">Báo cáo Doanh thu &amp; Chi phí Tháng @Model.Month/@Model.Year</h2>
+        <form method="get" class="d-flex gap-2">
+            <select name="month" class="form-select form-select-sm" style="width: 110px;">
+                @for (var m = 1; m <= 12; m++)
+                {
+                    <option value="@m" selected="@(m == Model.Month)">Tháng @m</option>
+                }
+            </select>
+            <input name="year" type="number" value="@Model.Year" class="form-control form-control-sm" style="width: 90px;" />
+            <button type="submit" class="btn btn-sm btn-tl-primary">Xem</button>
+        </form>
+    </div>
+
+    <div class="adm-overview-grid">
+        <div class="adm-overview-item">
+            <div class="adm-kpi-head">Doanh thu chuyến</div>
+            <div class="fs-4 fw-bold text-primary">@Model.TotalRevenue.ToString("N0") đ</div>
+            <div class="adm-kpi-sub">@Model.TripRows.Count chuyến trong kỳ</div>
+        </div>
+        <div class="adm-overview-item">
+            <div class="adm-kpi-head">Chi phí chạy xe</div>
+            <div class="fs-4 fw-bold text-dark">@Model.TotalTripExpenses.ToString("N0") đ</div>
+            <div class="adm-kpi-sub">Nhiên liệu, cầu đường, bốc xếp</div>
+        </div>
+        <div class="adm-overview-item">
+            <div class="adm-kpi-head">Chi phí bảo trì xe</div>
+            <div class="fs-4 fw-bold text-dark">@Model.TotalMaintenanceCost.ToString("N0") đ</div>
+            <div class="adm-kpi-sub">Sửa chữa &amp; đăng kiểm</div>
+        </div>
+        <div class="adm-overview-item">
+            <div class="adm-kpi-head">Lợi nhuận ước tính</div>
+            <div class="fs-4 fw-bold @(Model.NetProfit >= 0 ? "text-success" : "text-danger")">@Model.NetProfit.ToString("N0") đ</div>
+            <div class="adm-kpi-sub">Công nợ chưa thu: <strong>@Model.UnpaidReceivables.ToString("N0") đ</strong></div>
+        </div>
+    </div>
+</div>
+
+<div class="adm-card">
+    <h3 class="adm-card-title mb-3">Chi tiết Lãi / Lỗ từng chuyến</h3>
+    @if (Model.TripRows.Count == 0)
+    {
+        <p class="small text-secondary mb-0">Chưa có chuyến hàng nào phát sinh trong tháng @Model.Month/@Model.Year.</p>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table align-middle mb-0 small">
+                <thead class="table-light">
+                    <tr>
+                        <th>Mã chuyến</th>
+                        <th>Tuyến / Xe / Tài xế</th>
+                        <th class="text-end">Doanh thu</th>
+                        <th class="text-end">Chi phí chuyến</th>
+                        <th class="text-end">Lãi gộp</th>
+                        <th>Thanh toán</th>
+                        <th class="text-end">Thao tác</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var r in Model.TripRows)
+                    {
+                        var s = r.Shipment;
+                        var (_, stLabel) = ShipmentStatusHelper.GetBadge(s.Status);
+                        <tr>
+                            <td>
+                                <a class="fw-bold text-decoration-none" asp-controller="Shipments" asp-action="Details" asp-route-id="@s.Id">@s.ShipmentCode</a>
+                                <div class="text-secondary">@stLabel</div>
+                            </td>
+                            <td>
+                                <div class="fw-semibold text-dark">@s.PickupProvince → @s.DeliveryProvince</div>
+                                <div class="text-secondary">@(s.AssignedVehicle?.LicensePlate ?? "Chờ xe") • @(s.AssignedDriver?.User.FullName ?? "-")</div>
+                            </td>
+                            <td class="text-end fw-semibold">@r.Revenue.ToString("N0") đ</td>
+                            <td class="text-end text-secondary">@r.Expenses.ToString("N0") đ</td>
+                            <td class="text-end fw-bold @(r.Profit >= 0 ? "text-success" : "text-danger")">@r.Profit.ToString("N0") đ</td>
+                            <td>
+                                <span class="adm-pill @(s.PaymentStatus == PaymentStatus.Paid ? "adm-pill-green" : s.PaymentStatus == PaymentStatus.PartiallyPaid ? "adm-pill-amber" : "adm-pill-slate")">
+                                    @(s.PaymentStatus == PaymentStatus.Paid ? "Đã thu đủ" : s.PaymentStatus == PaymentStatus.PartiallyPaid ? "Thu một phần" : "Chưa thu")
+                                </span>
+                            </td>
+                            <td class="text-end text-nowrap">
+                                <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#expModal-@s.Id">+ Chi phí</button>
+                                <a class="btn btn-sm btn-outline-primary" asp-controller="Shipments" asp-action="Waybill" asp-route-id="@s.Id" target="_blank">Vận đơn</a>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        @foreach (var r in Model.TripRows)
+        {
+            var s = r.Shipment;
+            <div class="modal fade" id="expModal-@s.Id" tabindex="-1" aria-hidden="true">
+                <div class="modal-dialog modal-sm">
+                    <div class="modal-content">
+                        <form asp-action="AddTripExpense" method="post">
+                            <input type="hidden" name="shipmentId" value="@s.Id" />
+                            <div class="modal-header">
+                                <h6 class="modal-title fw-bold">Thêm chi phí @s.ShipmentCode</h6>
+                                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+                            </div>
+                            <div class="modal-body d-grid gap-2">
+                                <select name="category" class="form-select form-select-sm">
+                                    <option value="0">Nhiên liệu</option>
+                                    <option value="1">Cầu đường / BOT</option>
+                                    <option value="2">Bốc xếp</option>
+                                    <option value="3">Phụ cấp tài xế</option>
+                                    <option value="4">Sửa chữa dọc đường</option>
+                                    <option value="5">Khác</option>
+                                </select>
+                                <input name="amount" type="number" step="10000" min="10000" class="form-control form-control-sm" placeholder="Số tiền (VNĐ)" required />
+                                <input name="note" class="form-control form-control-sm" placeholder="Ghi chú..." />
+                            </div>
+                            <div class="modal-footer">
+                                <button type="submit" class="btn btn-sm btn-tl-primary w-100">Lưu chi phí</button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        }
+    }
+</div>

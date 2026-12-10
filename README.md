@@ -1,62 +1,51 @@
-# TruckLink – Hệ thống Kết nối Chủ hàng và Tài xế Xe tải
+# TruckLink – Hệ thống Quản trị Công ty Vận tải (TMS)
 
-Ứng dụng web ASP.NET Core MVC kết nối **Chủ hàng (Shipper)** có nhu cầu vận chuyển hàng hóa với **Tài xế xe tải (Driver)** đã được xác minh, dưới sự kiểm duyệt và điều hành của **Quản trị viên (Admin)**.
+Ứng dụng web ASP.NET Core MVC vận hành theo **Mô hình Công ty Vận tải sở hữu đội xe (Model A – Trucking Company TMS)** với quy mô khởi tạo **50+ tài xế nhân viên (`TX-001`..`TX-050`) và 50+ xe tải / container các loại** tại 6 bãi xe trên toàn quốc, kết nối trực tiếp **Khách hàng / Chủ hàng (Shipper)**, **Điều phối viên (Dispatcher)**, **Tài xế nhân viên (Driver)** và **Quản trị viên (Admin)**.
 
 ---
 
 ## 1. Công nghệ & Môi trường
 
 - **Nền tảng:** .NET 8.0 LTS (SDK `8.0.425` cố định qua `global.json`), ASP.NET Core MVC, Razor Views.
-- **Giao diện:** HTML5, CSS3, JavaScript, Bootstrap 5 (Responsive Desktop / Tablet / Mobile), Chart.js 4.4, Leaflet 1.9.4 + bản đồ Esri / OpenTopoMap, định tuyến OSRM (km đường bộ thực tế) và chỉ đường Google Maps.
+- **Giao diện:** HTML5, CSS3, JavaScript, Bootstrap 5 (Responsive Desktop / Tablet / Mobile + Dark Mode), Chart.js 4.4, Leaflet 1.9.4 + bản đồ Esri / OpenTopoMap, định tuyến OSRM (km đường bộ thực tế) và chỉ đường Google Maps.
 - **Cơ sở dữ liệu:** Microsoft SQL Server Express (`.\SQLEXPRESS`), Entity Framework Core 8 (Migrations).
-- **Xác thực & Thời gian thực:** ASP.NET Core Identity (3 Roles: `Driver`, `Shipper`, `Admin`), ASP.NET Core SignalR.
+- **Xác thực & Thời gian thực:** ASP.NET Core Identity (4 Roles: `Admin`, `Dispatcher`, `Driver`, `Shipper`), ASP.NET Core SignalR.
 
 ---
 
-## 2. Quy tắc Nghiệp vụ Cốt lõi
+## 2. Quy tắc Nghiệp vụ Cốt lõi (Model A TMS)
 
-- Tài xế và phương tiện phải được Admin xác minh (`Verified`) trước khi nhận chuyến.
-- Một tài xế có thể sở hữu nhiều phương tiện; **Loại xe**, **Tải trọng**, **Kiểu thùng** và **Container (20ft/40ft/45ft)** được quản lý độc lập.
-- Một chuyến hàng chỉ có tối đa một tài xế nhận chính theo cơ chế **First-Come, First-Served (FCFS)**, chống nhận trùng đồng thời bằng Transaction + `RowVersion` + Filtered Unique Index `UX_Bookings_Shipment_Active`.
-- Đối chiếu tương thích phương tiện (Matching) và kiểm tra phân quyền/quyền sở hữu (RBAC + Ownership Check) bắt buộc thực hiện tại Backend.
-- Thông tin liên hệ chi tiết của tài xế chỉ hiển thị cho chủ hàng sở hữu chuyến sau khi chuyến được nhận thành công (`Assigned` trở đi).
-- Theo dõi đầy đủ vòng đời 9 trạng thái chuyến hàng (`Open`, `Assigned`, `GoingToPickup`, `PickedUp`, `InTransit`, `Delivered`, `Completed`, `Cancelled`, `Disputed`) kèm lịch sử thay đổi và ảnh minh chứng.
+- **Sở hữu đội xe công ty:** Công ty sở hữu toàn bộ đội xe (50+ xe tải từ 1T đến 30T, đông lạnh, cánh dơi, xe ben, đầu kéo, Container 20ft/40ft; hỗ trợ gán tài xế cố định hoặc xe dự phòng dùng chung `DriverId = null`).
+- **Tài khoản nội bộ & đăng ký công khai:** Cổng `/Account/Register` chỉ cho phép **Khách hàng (`Shipper`)** tự đăng ký. Tài khoản Tài xế nhân viên và Điều phối viên do Admin/Điều phối cấp và quản lý tại Backend.
+- **Điều phối tập trung (`/Admin/Dispatch`):** Điều phối viên gán xe công ty và tài xế cho từng đơn hàng. Backend kiểm tra chặt chẽ: tải trọng, kiểu thùng, kích thước/container, trạng thái `Ready` (chặn xe `Maintenance`), hạn đăng kiểm & hạn GPLX, hạng bằng lái phù hợp (`FC` cho đầu kéo/container, `C` trở lên cho xe ≥ 3.5 tấn, `B2` cho xe < 3.5 tấn), không trùng lịch chạy và chống gán trùng đồng thời bằng Transaction + `RowVersion` + Filtered Unique Index `UX_Bookings_Shipment_Active`.
+- **Bảo mật & Phân quyền:** Kiểm tra RBAC & quyền sở hữu dữ liệu tại Backend trên mọi Controller; thông tin liên hệ tài xế chỉ hiển thị cho Khách hàng sau khi đơn được điều xe thành công (`Assigned` trở đi).
+- **Vòng đời vận chuyển 9 trạng thái & Tài chính khép kín:** Theo dõi từ `Open` → `Assigned` → `GoingToPickup` → `PickedUp` → `InTransit` → `Delivered` → `Completed`, ghi nhận chi phí chuyến, tự động phát hành hóa đơn công nợ, tính lương/phụ cấp hàng tháng cho 50+ tài xế và hỗ trợ in **Phiếu Vận Đơn / Lệnh Điều Xe (A4)**.
 
 ---
 
-## 3. Tiến độ Phát triển Theo Giai đoạn (11/11 Hoàn thành)
+## 3. Tiến độ Phát triển Theo Giai đoạn (Hoàn thành 11 Giai đoạn + Nâng cấp Model A TMS)
 
 | Giai đoạn | Nội dung | Trạng thái |
 | :---: | :--- | :--- |
-| **1** | Phân tích nghiệp vụ, Use Case, Activity, ERD/CSDL, SRS & Cấu trúc chức năng | **Hoàn thành** |
-| **2** | Khởi tạo ASP.NET Core MVC, cấu trúc thư mục, Layout & giao diện nền tảng | **Hoàn thành** |
-| **3** | Thiết kế Entity, `ApplicationDbContext`, kết nối SQL Server, Migration & Seed danh mục | **Hoàn thành** |
-| **4** | Đăng ký, Đăng nhập, Đăng xuất & Phân quyền Identity (3 Roles) | **Hoàn thành** |
-| **5** | Phân hệ Driver: Dashboard, Hồ sơ, Giấy tờ bảo mật & Quản lý đa phương tiện | **Hoàn thành** |
-| **6** | Phân hệ Shipper: Dashboard, Hồ sơ, Đăng chuyến & Quản lý chuyến | **Hoàn thành** |
-| **7** | Marketplace Tìm kiếm, Lọc đa tiêu chí & Matching xe cho Tài xế | **Hoàn thành** |
-| **8** | Nghiệp vụ Nhận chuyến FCFS, chống đồng thời & hiển thị thông tin tài xế | **Hoàn thành** |
-| **9** | Quản lý quá trình vận chuyển (9 trạng thái, ảnh bàn giao, đánh giá, khiếu nại) | **Hoàn thành** |
-| **10** | Trang Quản trị Admin (Thống kê Chart.js, Kiểm duyệt, Danh mục xe, Khiếu nại, Audit Log) | **Hoàn thành** |
-| **11** | SignalR thời gian thực, Kiểm thử E2E, Bảo mật, Tối ưu & Tài liệu Triển khai | **Hoàn thành** |
+| **1–3** | Phân tích hệ thống (SRS/ERD/UML), khởi tạo ASP.NET Core MVC, CSDL SQL Server & Migration | **Hoàn thành** |
+| **4–6** | Identity & RBAC, Quản lý Tài xế/Phương tiện tách độc lập, Chủ hàng đăng đơn 63 tỉnh | **Hoàn thành** |
+| **7–9** | Backend Matching, Booking chống đồng thời (`RowVersion`), Vòng đời 9 trạng thái, Đánh giá & Khiếu nại | **Hoàn thành** |
+| **10–11** | Quản trị Admin, SignalR thời gian thực, Bản đồ Leaflet/OSRM, Giao diện Command Center & Master-Detail | **Hoàn thành** |
+| **Model A** | **Chuyển đổi sang Công ty Vận tải (50+ tài xế, 50+ xe, Điều phối, Bảo trì, Tài chính, Bảng lương & Vận đơn A4)** | **Hoàn thành** |
 
 ---
 
-## 4. Tóm tắt Những gì Đã Thực hiện Qua 11 Giai đoạn
+## 4. Tóm tắt Những gì Đã Thực hiện
 
-1. **Giai đoạn 1 – Phân tích & Thiết kế:** Tài liệu tổng quan, SRS (16 Business Rules), Use Case, 8 Activity Diagram, thiết kế CSDL 16 bảng + cấu trúc chức năng trong `Documentation/01..06`.
-2. **Giai đoạn 2 – Khởi tạo Project & UI Nền tảng:** Cố định `.NET 8.0 LTS`, tạo `TruckLink.sln` / `TruckLink.csproj`, cấu trúc 3 `Areas`, Layout & 5 trang nền tảng Bootstrap 5 Responsive.
-3. **Giai đoạn 3 – CSDL SQL Server:** 10 Enum, 16 Entity, `ApplicationDbContext` với Fluent API (`DeleteBehavior.Restrict`, `RowVersion`, Filtered Unique Index), Migration `InitialCreate` (23 bảng, 39 FK) & Seed danh mục chuẩn (không seed mật khẩu Admin yếu).
-4. **Giai đoạn 4 – Authentication & RBAC:** ASP.NET Core Identity (mật khẩu mạnh, Lockout, Cookie `HttpOnly`, CSRF), đăng ký Driver/Shipper (cấm tự đăng ký Admin), `AdminBootstrapper` qua `user-secrets`, tạo `TruckLink.Tests`.
-5. **Giai đoạn 5 – Phân hệ Driver & Phương tiện:** `IFileStorageService` (magic bytes, lưu giấy tờ ngoài `wwwroot`), `FilesController` phân quyền, Driver Dashboard, Hồ sơ & Quản lý đa phương tiện tách độc lập loại xe/thùng/tải trọng/container.
-6. **Giai đoạn 6 – Phân hệ Shipper & Đăng chuyến:** Shipper Dashboard 6 KPI, Hồ sơ doanh nghiệp/cá nhân, `ShipmentsController` (đăng chuyến 3 nhóm trường, danh mục 63 tỉnh, lọc, sửa khi `Open`, hủy kèm lý do, ẩn SĐT tài xế trước khi nhận).
-7. **Giai đoạn 7 – Marketplace & Backend Matching:** `IVehicleMatchingService` (SQL `EXISTS` + kiểm tra chi tiết kích thước/thùng/tải trọng/container) và `MarketplaceController` phân trang, lọc đa tiêu chí, sắp xếp.
-8. **Giai đoạn 8 – Nhận chuyến FCFS & Thông báo:** `IBookingService` (Transaction + `RowVersion` + `UX_Bookings_Shipment_Active`), `INotificationService`, `NotificationsController`, `TripsController` và mở thông tin tài xế cho Shipper sau khi nhận thành công.
-9. **Giai đoạn 9 – Quá trình Vận chuyển, Đánh giá & Khiếu nại:** `IShipmentLifecycleService` thực thi ma trận 9 trạng thái, tải ảnh minh chứng nhận/giao hàng, Shipper nghiệm thu `Completed`, đánh giá 1–5 sao (`ReviewsController`) và báo cáo tranh chấp (`ComplaintsController`).
-10. **Giai đoạn 10 – Quản trị Admin:** Dashboard 8 KPI + biểu đồ Chart.js, kiểm duyệt & khóa Tài xế/Chủ hàng/Xe, quản lý danh mục xe mở rộng, giám sát/hủy chuyến, xử lý khiếu nại và ghi `AdminAuditLogs`.
-11. **Giai đoạn 11 – SignalR, Kiểm thử & Triển khai:** `TruckLinkHub` đẩy thông báo realtime (chuyến mới phù hợp, nhận chuyến, đổi trạng thái, kiểm duyệt) kèm Toast UI; kiểm thử tự động (`TruckLink.Tests`), kiểm thử E2E trình duyệt Desktop & Mobile **0 lỗi**, build Release **0 cảnh báo**, bổ sung [07-Architecture-And-Deployment.md](Documentation/07-Architecture-And-Deployment.md) & [08-User-Guide-And-Testing.md](Documentation/08-User-Guide-And-Testing.md).
-12. **Tích hợp Bản đồ & Định tuyến Đường bộ (Leaflet + OSRM + Google Maps):** Chủ hàng có thể định vị GPS hiện tại, tìm kiếm địa điểm (`MapController` proxy ArcGIS Geocoding / Nominatim) hoặc bấm/kéo thả ghim trực tiếp trên bản đồ nền Esri / OpenTopoMap; hệ thống gọi OSRM tự động vẽ lộ trình đường bộ thực tế kiểu Grab, tính chính xác số km & thời gian di chuyển, lưu vào CSDL và hiển thị trên Marketplace kèm nút mở chỉ đường từng chặng trên Google Maps.
-13. **Nâng cấp Giao diện 3 Phân hệ (Command Center & Master-Detail Portal):** Thiết kế mới đồng bộ cho **Admin** (Command Center 4 cột KPI, biểu đồ đường hiệu suất, bản đồ giám sát lộ trình đội xe, donut tổng quan, chế độ Sáng/Tối) và **Tài xế / Chủ hàng** (bố cục Master-Detail 3 vùng: danh sách đơn/chuyến trực quan kèm dòng thời gian điểm dừng, chi tiết thông số vận chuyển song song bản đồ OSRM, cập nhật tiến độ & chế độ Sáng/Tối).
+1. **Giai đoạn 1–3 – Phân tích, Kiến trúc & CSDL:** Tài liệu phân tích/triển khai trong `Documentation/01..08`, cố định `.NET 8.0 LTS`, EF Core Fluent API (`DeleteBehavior.Restrict`, `RowVersion`, Filtered Unique Index) và bộ danh mục xe/thùng/tải trọng độc lập.
+2. **Giai đoạn 4–6 – Xác thực, Hồ sơ & Đăng đơn:** ASP.NET Core Identity (mật khẩu mạnh, Lockout, Cookie `HttpOnly`, CSRF), lưu trữ giấy tờ ngoài `wwwroot` qua `IFileStorageService`, Shipper Dashboard và quản lý đơn hàng đầy đủ.
+3. **Giai đoạn 7–9 – Matching, Giao dịch Đồng thời & Vận hành:** `IVehicleMatchingService`, kiểm soát đồng thời 1 Booking/chuyến, `IShipmentLifecycleService` (9 trạng thái + ảnh minh chứng), đánh giá 1–5 sao & xử lý khiếu nại.
+4. **Giai đoạn 10–11 – SignalR, Bản đồ OSRM & Giao diện Nâng cao:** `TruckLinkHub` realtime Toast UI; `MapController` proxy ArcGIS Geocoding/Nominatim + OSRM vẽ lộ trình đường bộ & tính km thực tế; giao diện Admin Command Center (Chart.js, bản đồ đội xe, Dark Mode) và Master-Detail Portal cho Driver/Shipper.
+5. **Chuyển đổi sang Mô hình Công ty Vận tải (Model A TMS – 4 Bước Trọn Bộ):**
+   - **Bước 1 – Đội xe Công ty, Role `Dispatcher` & Seeder 50 Tài xế / 50 Xe:** Tách `Vehicle.DriverId` thành nullable (hỗ trợ xe dự phòng), bổ sung role `Dispatcher` (`AppRoles.AdminOrDispatcher`), Admin/Điều phối thêm mới nhân viên (`TX-001`..`TX-050`) và CRUD 50+ xe tải/container qua `FleetDemoSeeder`, khóa đăng ký tự do `Driver`/`Admin`/`Dispatcher` ở cổng công khai.
+   - **Bước 2 – Điều phối Tập trung, Lịch 7 ngày & Báo giá Tự động:** `PricingService` + `/Map/EstimatePrice` gợi ý giá cước tự động theo km OSRM và bảng giá `PricingRules`; Trung tâm Điều phối `/Admin/Dispatch` & Lịch đội xe `/Admin/Dispatch/Schedule` kiểm tra tải trọng, kiểu thùng, hạng GPLX `B2`/`C`/`FC`, hạn đăng kiểm và chống trùng lịch; cổng Driver chuyển sang nhận Lệnh điều xe + xác nhận nhận lệnh (`/Driver/Trips`).
+   - **Bước 3 – Bảo trì Phương tiện & Cảnh báo Hết hạn Giấy tờ (`/Admin/Maintenance`):** Cảnh báo xe sắp hết đăng kiểm và tài xế sắp hết GPLX trong 30 ngày; đưa xe vào bảo dưỡng tự động khóa điều xe (`Maintenance`) và mở lại (`Ready`) khi hoàn tất; tài xế gửi báo hỏng từ `/Driver/Vehicles`.
+   - **Bước 4 – Tài chính, Hóa đơn, Bảng lương 50 Tài xế & Phiếu Vận Đơn A4 (`/Admin/Finance`):** Theo dõi Doanh thu / Chi phí chuyến (`TripExpenses`) / Bảo trì / Lợi nhuận gộp từng chuyến; tự động phát hành Hóa đơn (`Invoices`) khi `Completed` + ghi nhận thu tiền (`Unpaid` → `PartiallyPaid` → `Paid`); tổng hợp Bảng lương hàng tháng cho toàn bộ tài xế (`DriverSettlements`); chỉnh sửa Bảng giá cước; Công nợ Khách hàng (`/Shipper/Invoices`) và trang in **Phiếu Vận Đơn / Lệnh Điều Xe A4** (`Waybill.cshtml`).
 
 ---
 
@@ -71,22 +60,22 @@ DALN/
 ├── Documentation/                              # Tài liệu phân tích, thiết kế, triển khai & kiểm thử (01..08)
 ├── TruckLink/
 │   ├── Areas/
-│   │   ├── Driver/                             # Dashboard, Profile, Vehicles, Marketplace, Trips
-│   │   ├── Shipper/                            # Dashboard, Profile, Shipments, Reviews, Complaints
-│   │   └── Admin/                              # Dashboard (Chart.js), Drivers, Shippers, Vehicles, VehicleCatalog, Shipments, Complaints, AuditLogs
-│   ├── Constants/                              # AppRoles, VietnamProvinces, CargoTypes
+│   │   ├── Driver/                             # Dashboard, Profile, Vehicles (báo hỏng), Trips (lệnh điều xe, chi phí, in A4)
+│   │   ├── Shipper/                            # Dashboard, Profile, Shipments (báo giá tự động, OSRM), Invoices, Reviews, Complaints
+│   │   └── Admin/                              # Dashboard, Dispatch & Schedule, Drivers, Vehicles, Maintenance, Finance, Shipments, Shippers, Complaints, VehicleCatalog, AuditLogs
+│   ├── Constants/                              # AppRoles (Admin, Dispatcher, Driver, Shipper), VietnamProvinces, CargoTypes
 │   ├── Controllers/                            # HomeController, AccountController, FilesController, NotificationsController, MapController
-│   ├── Data/                                   # ApplicationDbContext, Configurations, Migrations, SeedData, AdminBootstrapper
+│   ├── Data/                                   # ApplicationDbContext, Configurations, Migrations, SeedData, AdminBootstrapper, FleetDemoSeeder
 │   ├── Helpers/                                # ShipmentStatusHelper, MapHelper
 │   ├── Hubs/                                   # TruckLinkHub (SignalR)
-│   ├── Models/                                 # Entities (16) & Enums (10)
-│   ├── Services/                               # FileStorage, VehicleMatching, Booking, ShipmentLifecycle, Notification, AuditLog
+│   ├── Models/                                 # 21 Entities & 16 Enums (PricingRule, VehicleMaintenance, TripExpense, Invoice, DriverSettlement...)
+│   ├── Services/                               # PricingService, DispatchService, VehicleMatching, Booking, ShipmentLifecycle, Notification, AuditLog, FileStorage
 │   ├── ViewComponents/                         # AdminSidebarViewComponent, PortalSidebarViewComponent
 │   ├── ViewModels/
-│   ├── Views/
-│   ├── wwwroot/                                # css, js (site.js, realtime.js, shipment-map.js), images/*.svg, lib (bootstrap, chartjs, signalr, leaflet)
+│   ├── Views/                                  # Home, Account, Notifications, Shared (Waybill.cshtml A4, _PortalLayout, _ShipmentMapCard)
+│   ├── wwwroot/                                # css (site.css, admin-dashboard.css, portal-dashboard.css), js, lib
 │   └── Program.cs
-└── TruckLink.Tests/                            # 20 bài kiểm thử tích hợp & concurrency (Phase 4 → Map/OSRM)
+└── TruckLink.Tests/                            # 22 bài kiểm thử tích hợp E2E (Phase 4–11 + ModelATmsTests)
 ```
 
 ---
@@ -100,13 +89,13 @@ dotnet user-secrets set "AdminSeed:Email" "admin@trucklink.vn" --project TruckLi
 dotnet user-secrets set "AdminSeed:Password" "TruckLink@2026!Admin" --project TruckLink/TruckLink.csproj
 dotnet user-secrets set "AdminSeed:FullName" "Quản trị viên TruckLink" --project TruckLink/TruckLink.csproj
 
-# 2. Tạo/cập nhật cơ sở dữ liệu SQL Server
+# 2. Tạo/cập nhật cơ sở dữ liệu SQL Server (đã bao gồm Migration ConvertToCompanyFleetTms)
 dotnet ef database update --project TruckLink/TruckLink.csproj
 
-# 3. Chạy kiểm thử tự động (sử dụng DB riêng TruckLinkDb_Test)
+# 3. Chạy toàn bộ 22 bài kiểm thử tự động (sử dụng DB riêng TruckLinkDb_Test)
 dotnet test TruckLink.sln
 
-# 4. Chạy website cục bộ và mở Chrome tại http://localhost:5080
+# 4. Chạy website cục bộ (tự động seed 50 tài xế + 50 xe nếu bật FleetDemoSeed:Enabled trong appsettings.Development.json)
 dotnet run --project TruckLink/TruckLink.csproj --urls http://localhost:5080
 
 # 5. Đóng gói Publish Production
@@ -120,7 +109,8 @@ dotnet publish TruckLink/TruckLink.csproj -c Release -o ./publish
 | Vai trò | Email | Mật khẩu | Ghi chú |
 | :--- | :--- | :--- | :--- |
 | **Quản trị viên (Admin)** | `admin@trucklink.vn` | `TruckLink@2026!Admin` | Khởi tạo tự động qua `AdminBootstrapper` từ User Secrets |
-| **Chủ hàng (Shipper)** | `demo_shipper_753128@trucklink.vn` | `DemoPass123` | Tài khoản demo trên DB cục bộ (có thể tự đăng ký mới tại `/Account/Register?role=Shipper`) |
-| **Tài xế (Driver)** | `demo_driver_753128@trucklink.vn` | `DemoPass123` | Đã duyệt hồ sơ & có sẵn 2 xe đã duyệt trên DB cục bộ (hoặc đăng ký mới tại `/Account/Register?role=Driver`) |
+| **Điều phối viên (Dispatcher)** | `dispatcher@trucklink.vn` | `Dispatch@2026!` | Truy cập `/Admin/Dispatch`, `/Admin/Dispatch/Schedule`, `/Admin/Maintenance`, `/Admin/Finance` |
+| **Khách hàng (Shipper)** | `khachhang@trucklink.vn` | `Shipper@2026!` | Khách hàng doanh nghiệp mẫu (hoặc tự đăng ký mới tại `/Account/Register`) |
+| **50 Tài xế nhân viên (Driver)** | `tx001@trucklink.vn` .. `tx050@trucklink.vn` | `Driver@2026!` | 50 tài xế nhân viên (`TX-001`..`TX-050`) hạng `B2`/`C`/`FC`; ví dụ dùng `tx001@trucklink.vn` để test lệnh điều xe & chi phí |
 
-> **Lưu ý bảo mật:** Tài khoản Admin được khởi tạo tự động qua `AdminBootstrapper` từ User Secrets hoặc biến môi trường (`AdminSeed__Email`, `AdminSeed__Password`, `AdminSeed__FullName`). Vui lòng đổi sang mật khẩu mạnh khác khi triển khai môi trường Production hoặc nếu công khai repository.
+> **Lưu ý bảo mật:** Mật khẩu trong bảng trên chỉ phục vụ kiểm thử môi trường Development cục bộ (`FleetDemoSeed:Enabled = true`). Khi triển khai Production, tắt `FleetDemoSeed:Enabled` và cấu hình tài khoản Admin qua `AdminSeed` trong User Secrets hoặc biến môi trường.

@@ -1,0 +1,86 @@
+@model IReadOnlyList<Invoice>
+@{
+    ViewData["Title"] = "Hóa đơn & Công nợ của tôi";
+    var totalAmount = Model.Sum(i => i.Amount);
+    var totalPaid = Model.Sum(i => i.PaidAmount);
+}
+
+<div class="ptl-card mb-3">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <div>
+            <h1 class="h5 fw-bold text-dark mb-0">Hóa đơn vận chuyển &amp; Thanh toán</h1>
+            <div class="small text-secondary">Tổng hợp công nợ các chuyến hàng đã hoàn thành với công ty TruckLink.</div>
+        </div>
+        <a class="btn btn-sm btn-tl-outline" asp-area="Shipper" asp-controller="Shipments" asp-action="Index">Đơn vận chuyển</a>
+    </div>
+
+    <div class="ptl-overview-grid">
+        <div class="ptl-overview-item">
+            <div class="small text-secondary">Tổng cước phát sinh</div>
+            <div class="fs-4 fw-bold text-dark">@totalAmount.ToString("N0") đ</div>
+        </div>
+        <div class="ptl-overview-item">
+            <div class="small text-secondary">Đã thanh toán</div>
+            <div class="fs-4 fw-bold text-success">@totalPaid.ToString("N0") đ</div>
+        </div>
+        <div class="ptl-overview-item">
+            <div class="small text-secondary">Còn phải thanh toán</div>
+            <div class="fs-4 fw-bold text-danger">@((totalAmount - totalPaid).ToString("N0")) đ</div>
+        </div>
+        <div class="ptl-overview-item">
+            <div class="small text-secondary">Số hóa đơn</div>
+            <div class="fs-4 fw-bold text-dark">@Model.Count</div>
+        </div>
+    </div>
+</div>
+
+<div class="ptl-card">
+    @if (Model.Count == 0)
+    {
+        <p class="small text-secondary mb-0">Bạn chưa có hóa đơn nào. Hóa đơn được phát hành tự động sau khi bạn xác nhận nghiệm thu hoàn thành chuyến hàng.</p>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table align-middle mb-0 small">
+                <thead class="table-light">
+                    <tr>
+                        <th>Số Hóa đơn</th>
+                        <th>Mã chuyến</th>
+                        <th>Tuyến đường</th>
+                        <th class="text-end">Số tiền</th>
+                        <th class="text-end">Đã trả</th>
+                        <th>Hạn thanh toán</th>
+                        <th>Trạng thái</th>
+                        <th class="text-end">Vận đơn</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var i in Model)
+                    {
+                        var (pill, label) = i.Status switch
+                        {
+                            PaymentStatus.Paid => ("ptl-pill-green", "Đã thanh toán"),
+                            PaymentStatus.PartiallyPaid => ("ptl-pill-amber", "Thanh toán 1 phần"),
+                            _ => ("ptl-pill-red", "Chưa thanh toán")
+                        };
+                        <tr>
+                            <td class="fw-bold">@i.InvoiceNumber</td>
+                            <td>
+                                <a class="fw-semibold text-decoration-none" asp-controller="Shipments" asp-action="Details" asp-route-id="@i.ShipmentId">@i.Shipment.ShipmentCode</a>
+                            </td>
+                            <td>@i.Shipment.PickupProvince → @i.Shipment.DeliveryProvince</td>
+                            <td class="text-end fw-semibold">@i.Amount.ToString("N0") đ</td>
+                            <td class="text-end text-success">@i.PaidAmount.ToString("N0") đ</td>
+                            <td>@i.DueDate.ToLocalTime().ToString("dd/MM/yyyy")</td>
+                            <td><span class="ptl-pill @pill">@label</span></td>
+                            <td class="text-end">
+                                <a class="btn btn-sm btn-tl-outline" asp-controller="Shipments" asp-action="Waybill" asp-route-id="@i.ShipmentId" target="_blank">In vận đơn</a>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>

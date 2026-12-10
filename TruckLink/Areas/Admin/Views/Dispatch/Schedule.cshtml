@@ -1,0 +1,114 @@
+@model AdminScheduleViewModel
+@{
+    ViewData["Title"] = "Lịch vận hành đội xe 7 ngày";
+    var depots = TruckLink.Data.FleetDemoSeeder.CompanyDepots;
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+        <h2 class="h5 fw-bold text-dark mb-0">Lịch điều động đội xe công ty (@Model.TotalVehicles xe)</h2>
+        <div class="small text-secondary">Từ @Model.StartDate.ToString("dd/MM/yyyy") đến @Model.StartDate.AddDays(6).ToString("dd/MM/yyyy")</div>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+        <a class="btn btn-sm btn-tl-outline" asp-action="Schedule" asp-route-startDate="@Model.StartDate.AddDays(-7).ToString("yyyy-MM-dd")" asp-route-depot="@Model.DepotFilter">← Tuần trước</a>
+        <a class="btn btn-sm btn-tl-outline" asp-action="Schedule" asp-route-startDate="@Model.StartDate.AddDays(7).ToString("yyyy-MM-dd")" asp-route-depot="@Model.DepotFilter">Tuần sau →</a>
+        <a class="btn btn-sm btn-tl-primary" asp-action="Index">Về Trung tâm Điều phối</a>
+    </div>
+</div>
+
+<div class="adm-card mb-3">
+    <form method="get" class="row g-2 align-items-end">
+        <div class="col-md-4">
+            <label class="form-label small fw-medium mb-1" for="startDate">Từ ngày</label>
+            <input id="startDate" name="startDate" type="date" value="@Model.StartDate.ToString("yyyy-MM-dd")" class="form-control form-control-sm" />
+        </div>
+        <div class="col-md-4">
+            <label class="form-label small fw-medium mb-1" for="depot">Lọc theo bãi xe</label>
+            <select id="depot" name="depot" class="form-select form-select-sm">
+                <option value="">-- Tất cả bãi xe --</option>
+                @foreach (var d in depots)
+                {
+                    <option value="@d" selected="@(Model.DepotFilter == d)">@d</option>
+                }
+            </select>
+        </div>
+        <div class="col-md-4 d-flex gap-2">
+            <button type="submit" class="btn btn-sm btn-tl-primary flex-grow-1">Xem lịch</button>
+            <a asp-action="Schedule" class="btn btn-sm btn-tl-outline">Mặc định</a>
+        </div>
+    </form>
+</div>
+
+<div class="adm-card">
+    <div class="table-responsive">
+        <table class="table table-bordered align-middle mb-0 small">
+            <thead class="table-light">
+                <tr>
+                    <th style="min-width: 190px;">Phương tiện &amp; Bãi</th>
+                    @foreach (var day in Model.Days)
+                    {
+                        <th class="text-center" style="min-width: 120px;">
+                            <div>@day.ToString("dd/MM")</div>
+                            <div class="fw-normal text-secondary">@day.DayOfWeek</div>
+                        </th>
+                    }
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var row in Model.Rows)
+                {
+                    var v = row.Vehicle;
+                    <tr>
+                        <td>
+                            <div class="fw-bold text-dark">@v.LicensePlate</div>
+                            <div class="text-secondary">@v.VehicleType.Name • @v.PayloadCapacityTons.ToString("0.##")T</div>
+                            <div class="text-secondary">@v.HomeDepot • @(v.Driver?.EmployeeCode ?? "Xe dự phòng")</div>
+                        </td>
+                        @foreach (var day in Model.Days)
+                        {
+                            var trips = row.TripsByDay[day];
+                            <td class="p-1 align-top">
+                                @if (v.OperationalStatus == VehicleOperationalStatus.Maintenance)
+                                {
+                                    <span class="adm-pill adm-pill-red d-block text-center">Đang bảo trì</span>
+                                }
+                                else if (trips.Count == 0)
+                                {
+                                    <span class="text-secondary d-block text-center" style="font-size: 0.72rem;">Trống lịch</span>
+                                }
+                                else
+                                {
+                                    foreach (var t in trips)
+                                    {
+                                        <a class="d-block p-1 mb-1 rounded bg-primary bg-opacity-10 text-decoration-none text-dark"
+                                           asp-area="Admin" asp-controller="Shipments" asp-action="Details" asp-route-id="@t.Id">
+                                            <div class="fw-bold text-primary" style="font-size: 0.72rem;">@t.ShipmentCode</div>
+                                            <div class="text-truncate" style="font-size: 0.7rem;">@t.PickupProvince → @t.DeliveryProvince</div>
+                                        </a>
+                                    }
+                                }
+                            </td>
+                        }
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+
+    @if (Model.TotalPages > 1)
+    {
+        <div class="d-flex justify-content-between align-items-center pt-3 mt-3 border-top small">
+            <span class="text-secondary">Trang @Model.Page / @Model.TotalPages</span>
+            <div class="btn-group btn-group-sm">
+                @for (var p = 1; p <= Model.TotalPages; p++)
+                {
+                    <a class="btn @(p == Model.Page ? "btn-primary" : "btn-outline-secondary")"
+                       asp-action="Schedule"
+                       asp-route-startDate="@Model.StartDate.ToString("yyyy-MM-dd")"
+                       asp-route-depot="@Model.DepotFilter"
+                       asp-route-page="@p">@p</a>
+                }
+            </div>
+        </div>
+    }
+</div>

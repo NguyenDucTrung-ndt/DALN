@@ -1,0 +1,104 @@
+@model AdminVehicleFormViewModel
+@{
+    ViewData["Title"] = $"Cập nhật xe {Model.LicensePlate}";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h2 class="h5 fw-bold text-dark mb-0">Cập nhật thông tin xe @Model.LicensePlate</h2>
+    <a class="btn btn-sm btn-tl-outline" asp-action="Details" asp-route-id="@Model.Id">Chi tiết xe</a>
+</div>
+
+<div class="adm-card">
+    <form asp-action="Edit" asp-route-id="@Model.Id" method="post" class="row g-3">
+        <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+        <input asp-for="Id" type="hidden" />
+
+        <div class="col-md-4">
+            <label asp-for="LicensePlate" class="form-label small fw-medium"></label>
+            <input asp-for="LicensePlate" class="form-control tl-form-control" />
+            <span asp-validation-for="LicensePlate" class="text-danger small"></span>
+        </div>
+        <div class="col-md-4">
+            <label asp-for="VehicleTypeId" class="form-label small fw-medium"></label>
+            <select asp-for="VehicleTypeId" asp-items="Model.VehicleTypes" class="form-select tl-form-control"></select>
+        </div>
+        <div class="col-md-4">
+            <label asp-for="BodyTypeId" class="form-label small fw-medium"></label>
+            <select asp-for="BodyTypeId" asp-items="Model.BodyTypes" class="form-select tl-form-control"></select>
+        </div>
+
+        <div class="col-md-3">
+            <label asp-for="PayloadCapacityTons" class="form-label small fw-medium"></label>
+            <input asp-for="PayloadCapacityTons" type="number" step="0.5" min="0.5" class="form-control tl-form-control" />
+        </div>
+        <div class="col-md-3">
+            <label asp-for="LoadCapacityId" class="form-label small fw-medium"></label>
+            <select asp-for="LoadCapacityId" asp-items="Model.LoadCapacities" class="form-select tl-form-control">
+                <option value="">-- Tự chọn --</option>
+            </select>
+        </div>
+        <div class="col-md-3">
+            <label asp-for="ContainerSizeFeet" class="form-label small fw-medium"></label>
+            <select asp-for="ContainerSizeFeet" class="form-select tl-form-control">
+                <option value="">-- Không --</option>
+                <option value="20">20 feet</option>
+                <option value="40">40 feet</option>
+                <option value="45">45 feet</option>
+            </select>
+        </div>
+        <div class="col-md-3">
+            <label asp-for="HomeDepot" class="form-label small fw-medium"></label>
+            <select asp-for="HomeDepot" asp-items="Model.Depots" class="form-select tl-form-control"></select>
+        </div>
+
+        <div class="col-md-2">
+            <label asp-for="LengthMeters" class="form-label small fw-medium"></label>
+            <input asp-for="LengthMeters" type="number" step="0.1" class="form-control tl-form-control" />
+        </div>
+        <div class="col-md-2">
+            <label asp-for="WidthMeters" class="form-label small fw-medium"></label>
+            <input asp-for="WidthMeters" type="number" step="0.1" class="form-control tl-form-control" />
+        </div>
+        <div class="col-md-2">
+            <label asp-for="HeightMeters" class="form-label small fw-medium"></label>
+            <input asp-for="HeightMeters" type="number" step="0.1" class="form-control tl-form-control" />
+        </div>
+        <div class="col-md-3">
+            <label asp-for="Brand" class="form-label small fw-medium"></label>
+            <input asp-for="Brand" class="form-control tl-form-control" />
+        </div>
+        <div class="col-md-3">
+            <label asp-for="ManufactureYear" class="form-label small fw-medium"></label>
+            <input asp-for="ManufactureYear" type="number" class="form-control tl-form-control" />
+        </div>
+
+        <div class="col-md-3">
+            <label asp-for="InspectionExpiryDate" class="form-label small fw-medium"></label>
+            <input asp-for="InspectionExpiryDate" type="date" class="form-control tl-form-control" />
+        </div>
+        <div class="col-md-3">
+            <label asp-for="CurrentOdometerKm" class="form-label small fw-medium"></label>
+            <input asp-for="CurrentOdometerKm" type="number" min="0" class="form-control tl-form-control" />
+        </div>
+        <div class="col-md-3">
+            <label asp-for="OperationalStatus" class="form-label small fw-medium"></label>
+            <select asp-for="OperationalStatus" class="form-select tl-form-control">
+                <option value="0">Sẵn sàng điều phối</option>
+                <option value="1">Đang chạy chuyến</option>
+                <option value="2">Đang bảo trì</option>
+                <option value="3">Ngừng hoạt động</option>
+            </select>
+        </div>
+        <div class="col-md-3">
+            <label asp-for="DriverId" class="form-label small fw-medium"></label>
+            <select asp-for="DriverId" asp-items="Model.Drivers" class="form-select tl-form-control">
+                <option value="">-- Xe dự phòng dùng chung --</option>
+            </select>
+        </div>
+
+        <div class="col-12 d-flex gap-2 pt-2">
+            <button type="submit" class="btn btn-tl-primary">Lưu thay đổi</button>
+            <a asp-action="Index" class="btn btn-tl-outline">Danh sách</a>
+        </div>
+    </form>
+</div>

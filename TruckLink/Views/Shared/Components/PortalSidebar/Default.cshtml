@@ -27,9 +27,9 @@
     <div class="mb-3">
         @if (isDriver)
         {
-            <a class="ptl-cta-yellow w-100" asp-area="Driver" asp-controller="Marketplace" asp-action="Index">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><circle cx="11" cy="11" r="8" /><path d="m21 21-4.3-4.3" /></svg>
-                <span>Tìm chuyến ngay</span>
+            <a class="ptl-cta-yellow w-100" asp-area="Driver" asp-controller="Trips" asp-action="Index">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2" /><path d="M15 18H9" /><path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14" /><circle cx="17" cy="18" r="2" /><circle cx="7" cy="18" r="2" /></svg>
+                <span>Lệnh điều xe của tôi</span>
             </a>
         }
         else
@@ -109,25 +109,12 @@
                 </li>
 
                 <li>
-                    <a class="@NavClass("Marketplace")" asp-area="Driver" asp-controller="Marketplace" asp-action="Index">
-                        <span class="ptl-nav-icon" aria-hidden="true">
-                            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="11" cy="11" r="8" /><path d="m21 21-4.3-4.3" /></svg>
-                        </span>
-                        <span>Tìm chuyến (Sàn)</span>
-                        @if (Model.OpenMarketplaceCount > 0)
-                        {
-                            <span class="ptl-count">@Model.OpenMarketplaceCount</span>
-                        }
-                    </a>
-                </li>
-
-                <li>
                     <a class="@NavClass("Vehicles")" asp-area="Driver" asp-controller="Vehicles" asp-action="Index">
                         <span class="ptl-nav-icon" aria-hidden="true">
                             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M10 17h4V5H2v12h3" /><path d="M20 17h2v-3.34a4 4 0 0 0-1.17-2.83L19 9h-5v8h1" /><circle cx="7.5" cy="17.5" r="2.5" /><circle cx="17.5" cy="17.5" r="2.5" /></svg>
                         </span>
-                        <span>Phương tiện</span>
-                        <span class="ptl-count">@Model.VerifiedVehiclesCount/@Model.TotalVehiclesCount</span>
+                        <span>Xe được giao</span>
+                        <span class="ptl-count">@Model.TotalVehiclesCount</span>
                     </a>
                 </li>
 
@@ -203,6 +190,19 @@
                             </li>
                         </ul>
                     </div>
+                </li>
+
+                <li>
+                    <a class="@NavClass("Invoices")" asp-area="Shipper" asp-controller="Invoices" asp-action="Index">
+                        <span class="ptl-nav-icon" aria-hidden="true">
+                            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><path d="M14 2v6h6" /><path d="M16 13H8" /><path d="M16 17H8" /></svg>
+                        </span>
+                        <span>Hóa đơn &amp; Công nợ</span>
+                        @if (Model.ShipperUnpaidInvoicesCount > 0)
+                        {
+                            <span class="ptl-count ptl-count-amber">@Model.ShipperUnpaidInvoicesCount</span>
+                        }
+                    </a>
                 </li>
 
                 <li>

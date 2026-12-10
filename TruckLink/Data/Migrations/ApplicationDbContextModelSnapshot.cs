@@ -69,6 +69,13 @@ namespace TruckLink.Data.Migrations
                             ConcurrencyStamp = "8b3c1a2e-1111-4a00-8000-000000000003",
                             Name = "Admin",
                             NormalizedName = "ADMIN"
+                        },
+                        new
+                        {
+                            Id = "role-dispatcher-004",
+                            ConcurrencyStamp = "8b3c1a2e-1111-4a00-8000-000000000004",
+                            Name = "Dispatcher",
+                            NormalizedName = "DISPATCHER"
                         });
                 });
 
@@ -339,6 +346,10 @@ namespace TruckLink.Data.Migrations
                         .HasPrecision(14, 2)
                         .HasColumnType("decimal(14,2)");
 
+                    b.Property<string>("AssignedByUserId")
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
                     b.Property<DateTime>("BookedAt")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("datetime2")
@@ -354,6 +365,13 @@ namespace TruckLink.Data.Migrations
                     b.Property<DateTime?>("CompletedAt")
                         .HasColumnType("datetime2");
 
+                    b.Property<string>("DispatchNote")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<DateTime?>("DriverConfirmedAt")
+                        .HasColumnType("datetime2");
+
                     b.Property<int>("DriverId")
                         .HasColumnType("int");
 
@@ -367,6 +385,8 @@ namespace TruckLink.Data.Migrations
                         .HasColumnType("int");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("AssignedByUserId");
 
                     b.HasIndex("DriverId");
 
@@ -460,9 +480,20 @@ namespace TruckLink.Data.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<byte>("AvailabilityStatus")
+                        .HasColumnType("tinyint");
+
                     b.Property<decimal>("AverageRating")
                         .HasPrecision(3, 2)
                         .HasColumnType("decimal(3,2)");
+
+                    b.Property<string>("BaseDepot")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<decimal>("BaseSalary")
+                        .HasPrecision(14, 2)
+                        .HasColumnType("decimal(14,2)");
 
                     b.Property<int>("CompletedTripsCount")
                         .HasColumnType("int");
@@ -471,6 +502,13 @@ namespace TruckLink.Data.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("datetime2")
                         .HasDefaultValueSql("SYSUTCDATETIME()");
+
+                    b.Property<string>("EmployeeCode")
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<DateOnly?>("HireDate")
+                        .HasColumnType("date");
 
                     b.Property<string>("IdentityNumber")
                         .HasMaxLength(20)
@@ -490,6 +528,10 @@ namespace TruckLink.Data.Migrations
                     b.Property<string>("RejectionReason")
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
+
+                    b.Property<decimal>("TripAllowanceRate")
+                        .HasPrecision(14, 2)
+                        .HasColumnType("decimal(14,2)");
 
                     b.Property<DateTime?>("UpdatedAt")
                         .HasColumnType("datetime2");
@@ -513,6 +555,11 @@ namespace TruckLink.Data.Migrations
                         .HasColumnType("int");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("EmployeeCode")
+                        .IsUnique()
+                        .HasDatabaseName("UX_Drivers_EmployeeCode")
+                        .HasFilter("[EmployeeCode] IS NOT NULL");
 
                     b.HasIndex("UserId")
                         .IsUnique();
@@ -594,6 +641,133 @@ namespace TruckLink.Data.Migrations
                     b.ToTable("DriverDocuments", null, t =>
                         {
                             t.HasCheckConstraint("CK_DriverDocuments_FileSizeBytes", "[FileSizeBytes] > 0");
+                        });
+                });
+
+            modelBuilder.Entity("TruckLink.Models.Entities.DriverSettlement", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<decimal>("BaseSalary")
+                        .HasPrecision(14, 2)
+                        .HasColumnType("decimal(14,2)");
+
+                    b.Property<decimal>("Bonus")
+                        .HasPrecision(14, 2)
+                        .HasColumnType("decimal(14,2)");
+
+                    b.Property<int>("CompletedTrips")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2")
+                        .HasDefaultValueSql("SYSUTCDATETIME()");
+
+                    b.Property<decimal>("Deduction")
+                        .HasPrecision(14, 2)
+                        .HasColumnType("decimal(14,2)");
+
+                    b.Property<int>("DriverId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Month")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("PaidAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<byte>("Status")
+                        .HasColumnType("tinyint");
+
+                    b.Property<decimal>("TotalDistanceKm")
+                        .HasPrecision(10, 1)
+                        .HasColumnType("decimal(10,1)");
+
+                    b.Property<decimal>("TotalPayable")
+                        .HasPrecision(14, 2)
+                        .HasColumnType("decimal(14,2)");
+
+                    b.Property<decimal>("TripAllowanceTotal")
+                        .HasPrecision(14, 2)
+                        .HasColumnType("decimal(14,2)");
+
+                    b.Property<int>("Year")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DriverId", "Year", "Month")
+                        .IsUnique();
+
+                    b.ToTable("DriverSettlements", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_DriverSettlements_Period", "[Month] BETWEEN 1 AND 12 AND [Year] BETWEEN 2020 AND 2100");
+                        });
+                });
+
+            modelBuilder.Entity("TruckLink.Models.Entities.Invoice", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(14, 2)
+                        .HasColumnType("decimal(14,2)");
+
+                    b.Property<DateTime>("DueDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("InvoiceNumber")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.Property<DateTime>("IssuedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2")
+                        .HasDefaultValueSql("SYSUTCDATETIME()");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<decimal>("PaidAmount")
+                        .HasPrecision(14, 2)
+                        .HasColumnType("decimal(14,2)");
+
+                    b.Property<DateTime?>("PaidAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("ShipmentId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("ShipperId")
+                        .HasColumnType("int");
+
+                    b.Property<byte>("Status")
+                        .HasColumnType("tinyint");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("InvoiceNumber")
+                        .IsUnique();
+
+                    b.HasIndex("ShipmentId")
+                        .IsUnique();
+
+                    b.HasIndex("ShipperId");
+
+                    b.ToTable("Invoices", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_Invoices_Amount", "[Amount] > 0 AND [PaidAmount] >= 0 AND [PaidAmount] <= [Amount]");
                         });
                 });
 
@@ -763,6 +937,177 @@ namespace TruckLink.Data.Migrations
                     b.ToTable("Notifications", (string)null);
                 });
 
+            modelBuilder.Entity("TruckLink.Models.Entities.PricingRule", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<decimal>("BaseFare")
+                        .HasPrecision(14, 2)
+                        .HasColumnType("decimal(14,2)");
+
+                    b.Property<int?>("BodyTypeId")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("ColdChainSurchargePercent")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("decimal(5,2)");
+
+                    b.Property<bool>("IsActive")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(true);
+
+                    b.Property<decimal>("MaxPayloadTons")
+                        .HasPrecision(6, 2)
+                        .HasColumnType("decimal(6,2)");
+
+                    b.Property<decimal>("MinPayloadTons")
+                        .HasPrecision(6, 2)
+                        .HasColumnType("decimal(6,2)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<decimal>("PricePerKm")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("decimal(12,2)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2")
+                        .HasDefaultValueSql("SYSUTCDATETIME()");
+
+                    b.Property<int>("VehicleTypeId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BodyTypeId");
+
+                    b.HasIndex("VehicleTypeId");
+
+                    b.ToTable("PricingRules", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_PricingRules_PayloadRange", "[MinPayloadTons] >= 0 AND [MaxPayloadTons] >= [MinPayloadTons]");
+
+                            t.HasCheckConstraint("CK_PricingRules_Prices", "[BaseFare] >= 0 AND [PricePerKm] >= 0 AND [ColdChainSurchargePercent] >= 0");
+                        });
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            BaseFare = 400000m,
+                            ColdChainSurchargePercent = 0m,
+                            IsActive = true,
+                            MaxPayloadTons = 2.00m,
+                            MinPayloadTons = 0.50m,
+                            Name = "Xe tải nhỏ / Van tải (0.5 - 2 tấn)",
+                            PricePerKm = 14000m,
+                            UpdatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            VehicleTypeId = 5
+                        },
+                        new
+                        {
+                            Id = 2,
+                            BaseFare = 700000m,
+                            ColdChainSurchargePercent = 0m,
+                            IsActive = true,
+                            MaxPayloadTons = 5.00m,
+                            MinPayloadTons = 1.00m,
+                            Name = "Xe tải nhẹ & trung (1 - 5 tấn)",
+                            PricePerKm = 19000m,
+                            UpdatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            VehicleTypeId = 1
+                        },
+                        new
+                        {
+                            Id = 3,
+                            BaseFare = 1100000m,
+                            ColdChainSurchargePercent = 0m,
+                            IsActive = true,
+                            MaxPayloadTons = 10.00m,
+                            MinPayloadTons = 5.10m,
+                            Name = "Xe tải nặng (5.1 - 10 tấn)",
+                            PricePerKm = 26000m,
+                            UpdatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            VehicleTypeId = 1
+                        },
+                        new
+                        {
+                            Id = 4,
+                            BaseFare = 1600000m,
+                            ColdChainSurchargePercent = 0m,
+                            IsActive = true,
+                            MaxPayloadTons = 25.00m,
+                            MinPayloadTons = 10.10m,
+                            Name = "Xe tải siêu trọng (10.1 - 25 tấn)",
+                            PricePerKm = 34000m,
+                            UpdatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            VehicleTypeId = 1
+                        },
+                        new
+                        {
+                            Id = 5,
+                            BaseFare = 1200000m,
+                            BodyTypeId = 4,
+                            ColdChainSurchargePercent = 20.00m,
+                            IsActive = true,
+                            MaxPayloadTons = 15.00m,
+                            MinPayloadTons = 1.00m,
+                            Name = "Xe tải đông lạnh bảo ôn (1 - 15 tấn)",
+                            PricePerKm = 28000m,
+                            UpdatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            VehicleTypeId = 1
+                        },
+                        new
+                        {
+                            Id = 6,
+                            BaseFare = 900000m,
+                            BodyTypeId = 6,
+                            ColdChainSurchargePercent = 0m,
+                            IsActive = true,
+                            MaxPayloadTons = 25.00m,
+                            MinPayloadTons = 2.00m,
+                            Name = "Xe ben chở vật liệu (2 - 25 tấn)",
+                            PricePerKm = 25000m,
+                            UpdatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            VehicleTypeId = 4
+                        },
+                        new
+                        {
+                            Id = 7,
+                            BaseFare = 2200000m,
+                            ColdChainSurchargePercent = 0m,
+                            IsActive = true,
+                            MaxPayloadTons = 40.00m,
+                            MinPayloadTons = 10.00m,
+                            Name = "Xe đầu kéo sơ-mi rơ-moóc (10 - 40 tấn)",
+                            PricePerKm = 38000m,
+                            UpdatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            VehicleTypeId = 2
+                        },
+                        new
+                        {
+                            Id = 8,
+                            BaseFare = 2500000m,
+                            ColdChainSurchargePercent = 0m,
+                            IsActive = true,
+                            MaxPayloadTons = 40.00m,
+                            MinPayloadTons = 15.00m,
+                            Name = "Xe Container 20ft / 40ft (15 - 40 tấn)",
+                            PricePerKm = 42000m,
+                            UpdatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            VehicleTypeId = 3
+                        });
+                });
+
             modelBuilder.Entity("TruckLink.Models.Entities.Review", b =>
                 {
                     b.Property<int>("Id")
@@ -900,6 +1245,10 @@ namespace TruckLink.Data.Migrations
                     b.Property<DateTime>("ExpectedDeliveryTime")
                         .HasColumnType("datetime2");
 
+                    b.Property<decimal?>("FinalPrice")
+                        .HasPrecision(14, 2)
+                        .HasColumnType("decimal(14,2)");
+
                     b.Property<string>("Notes")
                         .HasMaxLength(1000)
                         .HasColumnType("nvarchar(1000)");
@@ -907,6 +1256,9 @@ namespace TruckLink.Data.Migrations
                     b.Property<decimal>("OfferedPrice")
                         .HasPrecision(14, 2)
                         .HasColumnType("decimal(14,2)");
+
+                    b.Property<byte>("PaymentStatus")
+                        .HasColumnType("tinyint");
 
                     b.Property<string>("PickupAddress")
                         .IsRequired()
@@ -935,6 +1287,10 @@ namespace TruckLink.Data.Migrations
                     b.Property<string>("QuantityUnit")
                         .HasMaxLength(50)
                         .HasColumnType("nvarchar(50)");
+
+                    b.Property<decimal?>("QuotedPrice")
+                        .HasPrecision(14, 2)
+                        .HasColumnType("decimal(14,2)");
 
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
@@ -1196,6 +1552,57 @@ namespace TruckLink.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("TruckLink.Models.Entities.TripExpense", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(14, 2)
+                        .HasColumnType("decimal(14,2)");
+
+                    b.Property<byte>("Category")
+                        .HasColumnType("tinyint");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2")
+                        .HasDefaultValueSql("SYSUTCDATETIME()");
+
+                    b.Property<DateTime>("ExpenseDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("ReceiptImageUrl")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("RecordedByUserId")
+                        .IsRequired()
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<int>("ShipmentId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RecordedByUserId");
+
+                    b.HasIndex("ShipmentId");
+
+                    b.ToTable("TripExpenses", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_TripExpenses_Amount", "[Amount] > 0");
+                        });
+                });
+
             modelBuilder.Entity("TruckLink.Models.Entities.Vehicle", b =>
                 {
                     b.Property<int>("Id")
@@ -1223,12 +1630,19 @@ namespace TruckLink.Data.Migrations
                         .HasColumnType("datetime2")
                         .HasDefaultValueSql("SYSUTCDATETIME()");
 
-                    b.Property<int>("DriverId")
+                    b.Property<int>("CurrentOdometerKm")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("DriverId")
                         .HasColumnType("int");
 
                     b.Property<decimal?>("HeightMeters")
                         .HasPrecision(5, 2)
                         .HasColumnType("decimal(5,2)");
+
+                    b.Property<string>("HomeDepot")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
 
                     b.Property<string>("InspectionCertUrl")
                         .HasMaxLength(500)
@@ -1259,6 +1673,9 @@ namespace TruckLink.Data.Migrations
 
                     b.Property<int?>("ManufactureYear")
                         .HasColumnType("int");
+
+                    b.Property<byte>("OperationalStatus")
+                        .HasColumnType("tinyint");
 
                     b.Property<decimal>("PayloadCapacityTons")
                         .HasPrecision(6, 2)
@@ -1310,6 +1727,9 @@ namespace TruckLink.Data.Migrations
                     b.HasIndex("VehicleTypeId");
 
                     b.HasIndex("VerifiedByUserId");
+
+                    b.HasIndex("OperationalStatus", "IsDeleted")
+                        .HasDatabaseName("IX_Vehicles_Operational_Deleted");
 
                     b.HasIndex("DriverId", "VerificationStatus", "IsDeleted")
                         .HasDatabaseName("IX_Vehicles_Driver_Status_Deleted");
@@ -1437,6 +1857,73 @@ namespace TruckLink.Data.Migrations
                             DisplayOrder = 8,
                             IsActive = true,
                             Name = "Sơ-mi rơ-moóc Container"
+                        });
+                });
+
+            modelBuilder.Entity("TruckLink.Models.Entities.VehicleMaintenance", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime?>("CompletedDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<decimal>("Cost")
+                        .HasPrecision(14, 2)
+                        .HasColumnType("decimal(14,2)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2")
+                        .HasDefaultValueSql("SYSUTCDATETIME()");
+
+                    b.Property<string>("CreatedByUserId")
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<string>("MaintenanceType")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<DateOnly?>("NextServiceDate")
+                        .HasColumnType("date");
+
+                    b.Property<int?>("OdometerKm")
+                        .HasColumnType("int");
+
+                    b.Property<string>("ReportedByUserId")
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<DateTime>("StartDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<byte>("Status")
+                        .HasColumnType("tinyint");
+
+                    b.Property<int>("VehicleId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedByUserId");
+
+                    b.HasIndex("ReportedByUserId");
+
+                    b.HasIndex("VehicleId", "Status");
+
+                    b.ToTable("VehicleMaintenances", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_VehicleMaintenances_Cost", "[Cost] >= 0");
                         });
                 });
 
@@ -1597,6 +2084,11 @@ namespace TruckLink.Data.Migrations
 
             modelBuilder.Entity("TruckLink.Models.Entities.Booking", b =>
                 {
+                    b.HasOne("TruckLink.Models.Entities.ApplicationUser", "AssignedByUser")
+                        .WithMany()
+                        .HasForeignKey("AssignedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("TruckLink.Models.Entities.Driver", "Driver")
                         .WithMany("Bookings")
                         .HasForeignKey("DriverId")
@@ -1614,6 +2106,8 @@ namespace TruckLink.Data.Migrations
                         .HasForeignKey("VehicleId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.Navigation("AssignedByUser");
 
                     b.Navigation("Driver");
 
@@ -1698,6 +2192,36 @@ namespace TruckLink.Data.Migrations
                     b.Navigation("Vehicle");
                 });
 
+            modelBuilder.Entity("TruckLink.Models.Entities.DriverSettlement", b =>
+                {
+                    b.HasOne("TruckLink.Models.Entities.Driver", "Driver")
+                        .WithMany("Settlements")
+                        .HasForeignKey("DriverId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Driver");
+                });
+
+            modelBuilder.Entity("TruckLink.Models.Entities.Invoice", b =>
+                {
+                    b.HasOne("TruckLink.Models.Entities.Shipment", "Shipment")
+                        .WithOne("Invoice")
+                        .HasForeignKey("TruckLink.Models.Entities.Invoice", "ShipmentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("TruckLink.Models.Entities.Shipper", "Shipper")
+                        .WithMany()
+                        .HasForeignKey("ShipperId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Shipment");
+
+                    b.Navigation("Shipper");
+                });
+
             modelBuilder.Entity("TruckLink.Models.Entities.Notification", b =>
                 {
                     b.HasOne("TruckLink.Models.Entities.ApplicationUser", "User")
@@ -1707,6 +2231,24 @@ namespace TruckLink.Data.Migrations
                         .IsRequired();
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("TruckLink.Models.Entities.PricingRule", b =>
+                {
+                    b.HasOne("TruckLink.Models.Entities.VehicleBodyType", "BodyType")
+                        .WithMany()
+                        .HasForeignKey("BodyTypeId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("TruckLink.Models.Entities.VehicleType", "VehicleType")
+                        .WithMany()
+                        .HasForeignKey("VehicleTypeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("BodyType");
+
+                    b.Navigation("VehicleType");
                 });
 
             modelBuilder.Entity("TruckLink.Models.Entities.Review", b =>
@@ -1831,6 +2373,25 @@ namespace TruckLink.Data.Migrations
                     b.Navigation("VerifiedByUser");
                 });
 
+            modelBuilder.Entity("TruckLink.Models.Entities.TripExpense", b =>
+                {
+                    b.HasOne("TruckLink.Models.Entities.ApplicationUser", "RecordedByUser")
+                        .WithMany()
+                        .HasForeignKey("RecordedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("TruckLink.Models.Entities.Shipment", "Shipment")
+                        .WithMany("Expenses")
+                        .HasForeignKey("ShipmentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("RecordedByUser");
+
+                    b.Navigation("Shipment");
+                });
+
             modelBuilder.Entity("TruckLink.Models.Entities.Vehicle", b =>
                 {
                     b.HasOne("TruckLink.Models.Entities.VehicleBodyType", "BodyType")
@@ -1842,8 +2403,7 @@ namespace TruckLink.Data.Migrations
                     b.HasOne("TruckLink.Models.Entities.Driver", "Driver")
                         .WithMany("Vehicles")
                         .HasForeignKey("DriverId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("TruckLink.Models.Entities.LoadCapacity", "LoadCapacity")
                         .WithMany("Vehicles")
@@ -1872,6 +2432,31 @@ namespace TruckLink.Data.Migrations
                     b.Navigation("VerifiedByUser");
                 });
 
+            modelBuilder.Entity("TruckLink.Models.Entities.VehicleMaintenance", b =>
+                {
+                    b.HasOne("TruckLink.Models.Entities.ApplicationUser", "CreatedByUser")
+                        .WithMany()
+                        .HasForeignKey("CreatedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("TruckLink.Models.Entities.ApplicationUser", "ReportedByUser")
+                        .WithMany()
+                        .HasForeignKey("ReportedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("TruckLink.Models.Entities.Vehicle", "Vehicle")
+                        .WithMany("Maintenances")
+                        .HasForeignKey("VehicleId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("CreatedByUser");
+
+                    b.Navigation("ReportedByUser");
+
+                    b.Navigation("Vehicle");
+                });
+
             modelBuilder.Entity("TruckLink.Models.Entities.ApplicationUser", b =>
                 {
                     b.Navigation("AdminAuditLogs");
@@ -1891,6 +2476,8 @@ namespace TruckLink.Data.Migrations
 
                     b.Navigation("Documents");
 
+                    b.Navigation("Settlements");
+
                     b.Navigation("Vehicles");
                 });
 
@@ -1904,6 +2491,10 @@ namespace TruckLink.Data.Migrations
                     b.Navigation("Bookings");
 
                     b.Navigation("Complaints");
+
+                    b.Navigation("Expenses");
+
+                    b.Navigation("Invoice");
 
                     b.Navigation("Requirement");
 
@@ -1924,6 +2515,8 @@ namespace TruckLink.Data.Migrations
                     b.Navigation("Bookings");
 
                     b.Navigation("Documents");
+
+                    b.Navigation("Maintenances");
                 });
 
             modelBuilder.Entity("TruckLink.Models.Entities.VehicleBodyType", b =>

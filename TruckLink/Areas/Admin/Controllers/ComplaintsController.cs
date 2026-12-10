@@ -11,7 +11,7 @@ using TruckLink.Services.Interfaces;
 namespace TruckLink.Areas.Admin.Controllers;
 
 [Area(AppRoles.Admin)]
-[Authorize(Roles = AppRoles.Admin)]
+[Authorize(Roles = AppRoles.AdminOrDispatcher)]
 public class ComplaintsController : Controller
 {
     private readonly ApplicationDbContext _dbContext;

@@ -28,46 +28,20 @@ public class Phase9LifecycleTests
     }
 
     [Fact]
-    public async Task FullShipmentLifecycle_EnforcesTransitionRules_RecordsHistory_Proof_And_Review()
+    public async Task FullShipmentLifecycle_EnforcesTransitionRules_RecordsHistory_Proof_Invoice_And_Review()
     {
-        var shipperEmail = $"p9_shp_{Guid.NewGuid():N}@trucklink.vn";
-        var shipperClient = _factory.CreateAutoClient();
-        await TestAntiForgeryHelper.PostFormAsync(shipperClient, "/Account/Register?role=Shipper", "/Account/Register", new()
-        {
-            ["SelectedRole"] = "Shipper",
-            ["FullName"] = "Shipper Lifecycle",
-            ["PhoneNumber"] = "0901222333",
-            ["Email"] = shipperEmail,
-            ["Address"] = "Hà Nội",
-            ["Password"] = "ShipperPass123",
-            ["ConfirmPassword"] = "ShipperPass123"
-        });
-
-        var driverEmail = $"p9_drv_{Guid.NewGuid():N}@trucklink.vn";
-        var driverClient = _factory.CreateAutoClient();
-        await TestAntiForgeryHelper.PostFormAsync(driverClient, "/Account/Register", "/Account/Register", new()
-        {
-            ["SelectedRole"] = "Driver",
-            ["FullName"] = "Driver Lifecycle",
-            ["PhoneNumber"] = "0904555666",
-            ["Email"] = driverEmail,
-            ["Password"] = "DriverPass123",
-            ["ConfirmPassword"] = "DriverPass123"
-        });
+        var shipperClient = await TestFleetHelper.RegisterShipperAsync(_factory, "p9_shp");
+        var (dispatcherUser, _) = await TestFleetHelper.CreateDispatcherAsync(_factory);
+        var (driver, driverClient) = await TestFleetHelper.CreateCompanyDriverAsync(_factory, "p9_drv", "C");
 
         int shipmentId;
-        int driverId;
+        int driverId = driver.Id;
         int vehicleId;
-        string driverUserId;
 
         using (var scope = _factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            var shipper = await db.Shippers.Include(s => s.User).FirstAsync(s => s.User.Email == shipperEmail);
-            var driver = await db.Drivers.Include(d => d.User).FirstAsync(d => d.User.Email == driverEmail);
-            driver.VerificationStatus = AccountVerificationStatus.Verified;
-            driverId = driver.Id;
-            driverUserId = driver.UserId;
+            var shipper = await db.Shippers.OrderByDescending(s => s.Id).FirstAsync();
 
             var vehicle = new Vehicle
             {
@@ -76,7 +50,10 @@ public class Phase9LifecycleTests
                 VehicleTypeId = 1,
                 BodyTypeId = 1,
                 PayloadCapacityTons = 5.0m,
+                HomeDepot = "Hà Nội",
+                InspectionExpiryDate = DateOnly.FromDateTime(DateTime.Today.AddMonths(6)),
                 VerificationStatus = VehicleVerificationStatus.Verified,
+                OperationalStatus = VehicleOperationalStatus.Ready,
                 IsAvailable = true
             };
             db.Vehicles.Add(vehicle);
@@ -111,9 +88,9 @@ public class Phase9LifecycleTests
             shipmentId = shipment.Id;
             vehicleId = vehicle.Id;
 
-            var bookingService = scope.ServiceProvider.GetRequiredService<IBookingService>();
-            var acceptResult = await bookingService.AcceptShipmentAsync(shipmentId, vehicleId, driverUserId);
-            Assert.True(acceptResult.Succeeded);
+            var dispatchService = scope.ServiceProvider.GetRequiredService<IDispatchService>();
+            var assignRes = await dispatchService.AssignShipmentAsync(shipmentId, vehicleId, driverId, 6000000m, dispatcherUser.Id, "Ưu tiên giao đúng giờ");
+            Assert.True(assignRes.Succeeded);
         }
 
         // 1. Chặn nhảy cóc Assigned -> Delivered
@@ -140,7 +117,7 @@ public class Phase9LifecycleTests
         {
             var db = checkScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
             var s = await db.Shipments.FirstAsync(x => x.Id == shipmentId);
-            Assert.Equal(ShipmentStatus.Assigned, s.Status); // Vẫn giữ nguyên Assigned
+            Assert.Equal(ShipmentStatus.Assigned, s.Status);
         }
 
         // 2. Đi đúng quy trình: GoingToPickup -> PickedUp -> InTransit -> Delivered (kèm ảnh)
@@ -157,7 +134,6 @@ public class Phase9LifecycleTests
                 });
         }
 
-        // Bước Delivered kèm ảnh bàn giao
         var deliverToken = await TestAntiForgeryHelper.ExtractTokenAsync(driverClient, $"/Driver/Trips/Details/{shipmentId}");
         using (var form = new MultipartFormDataContent
         {
@@ -171,7 +147,7 @@ public class Phase9LifecycleTests
             Assert.Equal(HttpStatusCode.Redirect, delivResp.StatusCode);
         }
 
-        // 3. Shipper xác nhận Hoàn thành -> Booking = Completed, CompletedTripsCount + 1
+        // 3. Shipper xác nhận Hoàn thành -> tự động sinh Invoice & Booking = Completed
         var completeResp = await TestAntiForgeryHelper.PostFormAsync(
             shipperClient,
             $"/Shipper/Shipments/Details/{shipmentId}",
@@ -199,13 +175,16 @@ public class Phase9LifecycleTests
                 .Include(s => s.StatusHistories)
                 .Include(s => s.Bookings)
                 .Include(s => s.Reviews)
+                .Include(s => s.Invoice)
                 .FirstAsync(s => s.Id == shipmentId);
 
             Assert.Equal(ShipmentStatus.Completed, finalShipment.Status);
-            Assert.Equal(7, finalShipment.StatusHistories.Count); // Open, Assigned, GoingToPickup, PickedUp, InTransit, Delivered, Completed
+            Assert.Equal(7, finalShipment.StatusHistories.Count);
             Assert.Contains(finalShipment.StatusHistories, h => h.NewStatus == ShipmentStatus.Delivered && !string.IsNullOrWhiteSpace(h.ProofImageUrl));
             Assert.All(finalShipment.Bookings, b => Assert.Equal(BookingStatus.Completed, b.Status));
             Assert.Single(finalShipment.Reviews);
+            Assert.NotNull(finalShipment.Invoice);
+            Assert.Equal(6000000m, finalShipment.Invoice!.Amount);
 
             var finalDriver = await db.Drivers.FirstAsync(d => d.Id == driverId);
             Assert.Equal(1, finalDriver.CompletedTripsCount);
@@ -216,38 +195,14 @@ public class Phase9LifecycleTests
     [Fact]
     public async Task ReportDispute_CreatesComplaint_And_TransitionsShipmentToDisputed()
     {
-        var shipperEmail = $"p9_dis_s_{Guid.NewGuid():N}@trucklink.vn";
-        var sClient = _factory.CreateAutoClient();
-        await TestAntiForgeryHelper.PostFormAsync(sClient, "/Account/Register?role=Shipper", "/Account/Register", new()
-        {
-            ["SelectedRole"] = "Shipper",
-            ["FullName"] = "Shipper Dispute",
-            ["PhoneNumber"] = "0901777888",
-            ["Email"] = shipperEmail,
-            ["Address"] = "TP. Hồ Chí Minh",
-            ["Password"] = "ShipperPass123",
-            ["ConfirmPassword"] = "ShipperPass123"
-        });
-
-        var drvEmail = $"p9_dis_d_{Guid.NewGuid():N}@trucklink.vn";
-        var dClient = _factory.CreateAutoClient();
-        await TestAntiForgeryHelper.PostFormAsync(dClient, "/Account/Register", "/Account/Register", new()
-        {
-            ["SelectedRole"] = "Driver",
-            ["FullName"] = "Driver Dispute",
-            ["PhoneNumber"] = "0901999000",
-            ["Email"] = drvEmail,
-            ["Password"] = "DriverPass123",
-            ["ConfirmPassword"] = "DriverPass123"
-        });
+        var sClient = await TestFleetHelper.RegisterShipperAsync(_factory, "p9_dis_s");
+        var (driver, _) = await TestFleetHelper.CreateCompanyDriverAsync(_factory, "p9_dis_d", "C");
 
         int shipmentId;
         using (var scope = _factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            var shipper = await db.Shippers.Include(s => s.User).FirstAsync(s => s.User.Email == shipperEmail);
-            var driver = await db.Drivers.Include(d => d.User).FirstAsync(d => d.User.Email == drvEmail);
-            driver.VerificationStatus = AccountVerificationStatus.Verified;
+            var shipper = await db.Shippers.OrderByDescending(s => s.Id).FirstAsync();
 
             var vehicle = new Vehicle
             {

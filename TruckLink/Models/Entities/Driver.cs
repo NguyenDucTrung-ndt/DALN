@@ -20,6 +20,12 @@ public class Driver
     public string? VerifiedByUserId { get; set; }
     public decimal AverageRating { get; set; }
     public int CompletedTripsCount { get; set; }
+    public string? EmployeeCode { get; set; }
+    public DriverAvailabilityStatus AvailabilityStatus { get; set; } = DriverAvailabilityStatus.Available;
+    public string? BaseDepot { get; set; }
+    public DateOnly? HireDate { get; set; }
+    public decimal BaseSalary { get; set; } = 9_000_000m;
+    public decimal TripAllowanceRate { get; set; } = 350_000m;
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public DateTime? UpdatedAt { get; set; }
 
@@ -29,4 +35,5 @@ public class Driver
     public ICollection<DriverDocument> Documents { get; set; } = new List<DriverDocument>();
     public ICollection<Booking> Bookings { get; set; } = new List<Booking>();
     public ICollection<Shipment> AssignedShipments { get; set; } = new List<Shipment>();
+    public ICollection<DriverSettlement> Settlements { get; set; } = new List<DriverSettlement>();
 }

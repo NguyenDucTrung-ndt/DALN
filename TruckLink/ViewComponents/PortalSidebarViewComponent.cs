@@ -102,6 +102,10 @@ public class PortalSidebarViewComponent : ViewComponent
                 vm.ShipperOpenComplaintsCount = await _dbContext.Complaints
                     .AsNoTracking()
                     .CountAsync(c => c.ReporterUserId == userId && (c.Status == ComplaintStatus.Open || c.Status == ComplaintStatus.Investigating));
+
+                vm.ShipperUnpaidInvoicesCount = await _dbContext.Invoices
+                    .AsNoTracking()
+                    .CountAsync(i => i.ShipperId == shipper.Id && i.Status != PaymentStatus.Paid);
             }
         }
 

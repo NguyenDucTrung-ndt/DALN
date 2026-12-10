@@ -310,12 +310,14 @@
                     if (fitRouteBounds && res.bounds) {
                         map.fitBounds(res.bounds, { padding: [45, 45], maxZoom: 14 });
                     }
+                    document.dispatchEvent(new CustomEvent("tl:routeUpdated", { detail: res }));
                 });
             } else {
                 clearRouteLayers(map, routeState);
                 if (distanceInput) distanceInput.value = "";
                 if (durationInput) durationInput.value = "";
                 if (distanceBadge) distanceBadge.classList.add("d-none");
+                document.dispatchEvent(new CustomEvent("tl:routeUpdated", { detail: null }));
             }
         }
 
@@ -646,8 +648,77 @@
             .replace(/"/g, "&quot;");
     }
 
+    function initPriceEstimator() {
+        var vehicleTypeEl = document.getElementById("vehicle-type-select");
+        var bodyTypeEl = document.getElementById("RequiredBodyTypeId");
+        var payloadEl = document.getElementById("MinPayloadTons");
+        var distanceEl = document.getElementById("EstimatedDistanceKm");
+        var offeredPriceEl = document.getElementById("OfferedPrice");
+        var quoteBox = document.getElementById("tl-quote-box");
+        var quoteText = document.getElementById("tl-quote-text");
+        var applyBtn = document.getElementById("tl-apply-quote-btn");
+
+        if (!vehicleTypeEl || !payloadEl || !quoteBox || !quoteText) {
+            return;
+        }
+
+        var lastEstimated = 0;
+
+        function refreshQuote() {
+            var vt = parseInt(vehicleTypeEl.value || "0", 10);
+            var payload = parseCoord(payloadEl.value);
+            if (!vt || !payload || payload <= 0) {
+                quoteBox.classList.add("d-none");
+                return;
+            }
+
+            var bt = bodyTypeEl && bodyTypeEl.value ? parseInt(bodyTypeEl.value, 10) : "";
+            var km = distanceEl ? parseCoord(distanceEl.value) : null;
+
+            var url = "/Map/EstimatePrice?vehicleTypeId=" + encodeURIComponent(vt) +
+                (bt ? "&bodyTypeId=" + encodeURIComponent(bt) : "") +
+                "&minPayloadTons=" + encodeURIComponent(payload) +
+                (km !== null && km > 0 ? "&distanceKm=" + encodeURIComponent(km) : "");
+
+            fetch(url, { credentials: "same-origin" })
+                .then(function (r) { return r.ok ? r.json() : null; })
+                .then(function (d) {
+                    if (d && d.ok && d.hasRule && d.estimatedPrice > 0) {
+                        lastEstimated = d.estimatedPrice;
+                        var kmLabel = km !== null && km > 0 ? (" (" + km + " km)") : " (ước tính nội vùng)";
+                        quoteText.textContent = "Giá gợi ý" + kmLabel + ": " + Number(d.estimatedPrice).toLocaleString("vi-VN") + " VNĐ";
+                        quoteBox.classList.remove("d-none");
+                    } else {
+                        quoteBox.classList.add("d-none");
+                    }
+                })
+                .catch(function () {
+                    quoteBox.classList.add("d-none");
+                });
+        }
+
+        [vehicleTypeEl, bodyTypeEl, payloadEl].forEach(function (el) {
+            if (el) {
+                el.addEventListener("change", refreshQuote);
+                el.addEventListener("input", refreshQuote);
+            }
+        });
+        document.addEventListener("tl:routeUpdated", refreshQuote);
+
+        if (applyBtn && offeredPriceEl) {
+            applyBtn.addEventListener("click", function () {
+                if (lastEstimated > 0) {
+                    offeredPriceEl.value = String(lastEstimated);
+                }
+            });
+        }
+
+        refreshQuote();
+    }
+
     document.addEventListener("DOMContentLoaded", function () {
         document.querySelectorAll("[data-tl-map-picker]").forEach(initMapPicker);
         document.querySelectorAll("[data-tl-route-map]").forEach(initRouteViewer);
+        initPriceEstimator();
     });
 })();

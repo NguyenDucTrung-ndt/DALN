@@ -38,7 +38,8 @@ public class FilesController : Controller
         }
 
         var currentUserId = User.FindFirstValue(ClaimTypes.NameIdentifier);
-        if (!User.IsInRole(AppRoles.Admin) && doc.Driver.UserId != currentUserId)
+        var isStaff = User.IsInRole(AppRoles.Admin) || User.IsInRole(AppRoles.Dispatcher);
+        if (!isStaff && doc.Driver.UserId != currentUserId)
         {
             return Forbid();
         }
@@ -66,7 +67,8 @@ public class FilesController : Controller
         }
 
         var currentUserId = User.FindFirstValue(ClaimTypes.NameIdentifier);
-        if (!User.IsInRole(AppRoles.Admin) && vehicle.Driver.UserId != currentUserId)
+        var isStaff = User.IsInRole(AppRoles.Admin) || User.IsInRole(AppRoles.Dispatcher);
+        if (!isStaff && vehicle.Driver?.UserId != currentUserId)
         {
             return Forbid();
         }

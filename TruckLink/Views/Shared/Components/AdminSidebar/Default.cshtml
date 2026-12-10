@@ -1,16 +1,25 @@
 @model TruckLink.Areas.Admin.ViewModels.AdminSidebarBadgesViewModel
 @{
     var ctrl = Model.CurrentController;
+    var act = Model.CurrentAction;
     var fleetActive = string.Equals(ctrl, "Vehicles", StringComparison.OrdinalIgnoreCase)
         || string.Equals(ctrl, "Drivers", StringComparison.OrdinalIgnoreCase)
+        || string.Equals(ctrl, "Maintenance", StringComparison.OrdinalIgnoreCase)
         || string.Equals(ctrl, "VehicleCatalog", StringComparison.OrdinalIgnoreCase);
 
-    string LinkClass(string target) =>
-        string.Equals(ctrl, target, StringComparison.OrdinalIgnoreCase)
+    string LinkClass(string target, string? targetAction = null)
+    {
+        var matchCtrl = string.Equals(ctrl, target, StringComparison.OrdinalIgnoreCase);
+        if (!matchCtrl) return "adm-nav-link";
+        if (string.IsNullOrEmpty(targetAction))
+        {
+            return "adm-nav-link active";
+        }
+        return string.Equals(act, targetAction, StringComparison.OrdinalIgnoreCase)
             ? "adm-nav-link active"
             : "adm-nav-link";
+    }
 
-    var totalPending = Model.PendingDriversCount + Model.PendingVehiclesCount;
     var searchId = Model.IsMobile ? "admSearchMobile" : "admSearchDesktop";
     var fleetCollapseId = Model.IsMobile ? "admFleetGroupMobile" : "admFleetGroupDesktop";
     var darkSwitchId = Model.IsMobile ? "admDarkSwitchMobile" : "admDarkSwitchDesktop";
@@ -39,8 +48,30 @@
                 </a>
             </li>
 
+            <li data-adm-nav-item data-label="điều phối chuyến gán xe tài xế lệnh điều xe">
+                <a class="@LinkClass("Dispatch", "Index")" asp-area="Admin" asp-controller="Dispatch" asp-action="Index">
+                    <span class="adm-nav-icon" aria-hidden="true">
+                        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polygon points="3 11 22 2 13 21 11 13 3 11" /></svg>
+                    </span>
+                    <span class="adm-nav-text">Điều phối chuyến</span>
+                    @if (Model.OpenShipmentsCount > 0)
+                    {
+                        <span class="adm-count-badge">@Model.OpenShipmentsCount</span>
+                    }
+                </a>
+            </li>
+
+            <li data-adm-nav-item data-label="lịch đội xe lịch chạy 7 ngày">
+                <a class="@LinkClass("Dispatch", "Schedule")" asp-area="Admin" asp-controller="Dispatch" asp-action="Schedule">
+                    <span class="adm-nav-icon" aria-hidden="true">
+                        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="4" rx="2" /><line x1="16" x2="16" y1="2" y2="6" /><line x1="8" x2="8" y1="2" y2="6" /><line x1="3" x2="21" y1="10" y2="10" /></svg>
+                    </span>
+                    <span class="adm-nav-text">Lịch đội xe</span>
+                </a>
+            </li>
+
             <!-- Nhóm Quản lý Đội xe (collapsible) -->
-            <li data-adm-nav-item data-label="đội xe phương tiện tài xế danh mục thùng tải trọng">
+            <li data-adm-nav-item data-label="đội xe phương tiện tài xế bảo trì đăng kiểm danh mục thùng tải trọng">
                 <button class="adm-nav-link adm-nav-group-btn @(fleetActive ? "is-group-active" : "")"
                         type="button"
                         data-bs-toggle="collapse"
@@ -57,29 +88,41 @@
                 </button>
                 <div class="collapse show" id="@fleetCollapseId">
                     <ul class="list-unstyled adm-subnav d-grid gap-1 mt-1 mb-1">
-                        <li data-adm-nav-item data-label="tất cả phương tiện xe tải container duyệt xe">
+                        <li data-adm-nav-item data-label="tất cả phương tiện xe tải container đội xe">
                             <a class="@LinkClass("Vehicles") adm-sub-link" asp-area="Admin" asp-controller="Vehicles" asp-action="Index">
-                                <span class="adm-nav-text">Tất cả Phương tiện</span>
+                                <span class="adm-nav-text">Đội xe công ty</span>
                                 @if (Model.PendingVehiclesCount > 0)
                                 {
                                     <span class="adm-count-badge">@Model.PendingVehiclesCount</span>
                                 }
                             </a>
                         </li>
-                        <li data-adm-nav-item data-label="tài xế danh bạ xác minh cccd gplx">
+                        <li data-adm-nav-item data-label="tài xế nhân viên danh bạ gplx">
                             <a class="@LinkClass("Drivers") adm-sub-link" asp-area="Admin" asp-controller="Drivers" asp-action="Index">
-                                <span class="adm-nav-text">Tài xế hệ thống</span>
+                                <span class="adm-nav-text">Tài xế nhân viên</span>
                                 @if (Model.PendingDriversCount > 0)
                                 {
                                     <span class="adm-count-badge">@Model.PendingDriversCount</span>
                                 }
                             </a>
                         </li>
-                        <li data-adm-nav-item data-label="danh mục loại xe kiểu thùng tải trọng">
-                            <a class="@LinkClass("VehicleCatalog") adm-sub-link" asp-area="Admin" asp-controller="VehicleCatalog" asp-action="Index">
-                                <span class="adm-nav-text">Danh mục Xe &amp; Thùng</span>
+                        <li data-adm-nav-item data-label="bảo trì sửa chữa đăng kiểm hết hạn giấy tờ">
+                            <a class="@LinkClass("Maintenance") adm-sub-link" asp-area="Admin" asp-controller="Maintenance" asp-action="Index">
+                                <span class="adm-nav-text">Bảo trì &amp; Hạn giấy tờ</span>
+                                @if (Model.ExpiringAlertsCount > 0)
+                                {
+                                    <span class="adm-count-badge adm-count-danger">@Model.ExpiringAlertsCount</span>
+                                }
                             </a>
                         </li>
+                        @if (Model.IsAdminOnly)
+                        {
+                            <li data-adm-nav-item data-label="danh mục loại xe kiểu thùng tải trọng">
+                                <a class="@LinkClass("VehicleCatalog") adm-sub-link" asp-area="Admin" asp-controller="VehicleCatalog" asp-action="Index">
+                                    <span class="adm-nav-text">Danh mục Xe &amp; Thùng</span>
+                                </a>
+                            </li>
+                        }
                     </ul>
                 </div>
             </li>
@@ -97,29 +140,45 @@
                 </a>
             </li>
 
+            <li data-adm-nav-item data-label="tài chính doanh thu lợi nhuận hóa đơn bảng lương bảng giá">
+                <a class="@LinkClass("Finance")" asp-area="Admin" asp-controller="Finance" asp-action="Index">
+                    <span class="adm-nav-icon" aria-hidden="true">
+                        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><line x1="12" x2="12" y1="2" y2="22" /><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" /></svg>
+                    </span>
+                    <span class="adm-nav-text">Tài chính &amp; Bảng giá</span>
+                    @if (Model.UnpaidInvoicesCount > 0)
+                    {
+                        <span class="adm-count-badge">@Model.UnpaidInvoicesCount</span>
+                    }
+                </a>
+            </li>
+
             <li data-adm-nav-item data-label="chủ hàng doanh nghiệp khách hàng shipper">
                 <a class="@LinkClass("Shippers")" asp-area="Admin" asp-controller="Shippers" asp-action="Index">
                     <span class="adm-nav-icon" aria-hidden="true">
                         <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M22 21v-2a4 4 0 0 0-3-3.87" /><path d="M16 3.13a4 4 0 0 1 0 7.75" /></svg>
                     </span>
-                    <span class="adm-nav-text">Quản lý Chủ hàng</span>
+                    <span class="adm-nav-text">Quản lý Khách hàng</span>
                 </a>
             </li>
 
-            <li data-adm-nav-item data-label="nhật ký kiểm toán audit log lịch sử">
-                <a class="@LinkClass("AuditLogs")" asp-area="Admin" asp-controller="AuditLogs" asp-action="Index">
-                    <span class="adm-nav-icon" aria-hidden="true">
-                        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18" /><path d="M18 17V9" /><path d="M13 17V5" /><path d="M8 17v-3" /></svg>
-                    </span>
-                    <span class="adm-nav-text">Nhật ký Kiểm toán</span>
-                </a>
-            </li>
+            @if (Model.IsAdminOnly)
+            {
+                <li data-adm-nav-item data-label="nhật ký kiểm toán audit log lịch sử">
+                    <a class="@LinkClass("AuditLogs")" asp-area="Admin" asp-controller="AuditLogs" asp-action="Index">
+                        <span class="adm-nav-icon" aria-hidden="true">
+                            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18" /><path d="M18 17V9" /><path d="M13 17V5" /><path d="M8 17v-3" /></svg>
+                        </span>
+                        <span class="adm-nav-text">Nhật ký Kiểm toán</span>
+                    </a>
+                </li>
+            }
         </ul>
     </div>
 
     <!-- Nhóm HỖ TRỢ -->
     <div class="adm-nav-section mb-3">
-        <div class="adm-nav-heading">HỖ TRỢ &amp; KIỂM DUYỆT</div>
+        <div class="adm-nav-heading">HỖ TRỢ &amp; VẬN HÀNH</div>
         <ul class="list-unstyled d-grid gap-1 mb-0">
             <li data-adm-nav-item data-label="khiếu nại tranh chấp sự cố hỗ trợ">
                 <a class="@LinkClass("Complaints")" asp-area="Admin" asp-controller="Complaints" asp-action="Index">
@@ -144,41 +203,45 @@
         </ul>
     </div>
 
-    <!-- Thẻ Kiểm duyệt nhanh + Dark mode + Đăng xuất -->
+    <!-- Thẻ Trung tâm Điều phối + Dark mode + Đăng xuất -->
     <div class="mt-auto pt-2">
         <div class="adm-promo-card mb-3">
             <div class="d-flex align-items-center gap-2 mb-2">
                 <span class="adm-promo-icon">
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" /><path d="m9 12 2 2 4-4" /></svg>
                 </span>
-                <div class="fw-bold small text-dark">Trung tâm Kiểm duyệt</div>
+                <div class="fw-bold small text-dark">Trung tâm Điều phối</div>
             </div>
             <div class="small text-secondary mb-2">
-                @if (totalPending > 0)
+                @if (Model.OpenShipmentsCount > 0)
                 {
-                    <span>Đang có <strong>@totalPending hồ sơ</strong> (tài xế &amp; xe) chờ phê duyệt.</span>
+                    <span>Đang có <strong>@Model.OpenShipmentsCount đơn hàng</strong> chờ phân xe tải &amp; tài xế.</span>
+                }
+                else if (Model.ExpiringAlertsCount > 0)
+                {
+                    <span>Có <strong>@Model.ExpiringAlertsCount cảnh báo</strong> bảo trì / giấy tờ cần xử lý.</span>
                 }
                 else
                 {
-                    <span>Tất cả hồ sơ tài xế và phương tiện đã được kiểm duyệt.</span>
+                    <span>Đội xe vận hành ổn định, tất cả đơn đã được điều phối.</span>
                 }
             </div>
-            @if (Model.PendingDriversCount > 0)
+            @if (Model.OpenShipmentsCount > 0)
             {
-                <a class="btn btn-sm btn-light w-100 fw-semibold border" asp-area="Admin" asp-controller="Drivers" asp-action="Index">
-                    Duyệt tài xế (@Model.PendingDriversCount)
+                <a class="btn btn-sm btn-light w-100 fw-semibold border" asp-area="Admin" asp-controller="Dispatch" asp-action="Index">
+                    Điều phối ngay (@Model.OpenShipmentsCount)
                 </a>
             }
-            else if (Model.PendingVehiclesCount > 0)
+            else if (Model.ExpiringAlertsCount > 0)
             {
-                <a class="btn btn-sm btn-light w-100 fw-semibold border" asp-area="Admin" asp-controller="Vehicles" asp-action="Index">
-                    Duyệt phương tiện (@Model.PendingVehiclesCount)
+                <a class="btn btn-sm btn-light w-100 fw-semibold border" asp-area="Admin" asp-controller="Maintenance" asp-action="Index">
+                    Kiểm tra bảo trì (@Model.ExpiringAlertsCount)
                 </a>
             }
             else
             {
-                <a class="btn btn-sm btn-light w-100 fw-semibold border" asp-area="Admin" asp-controller="Shipments" asp-action="Index">
-                    Xem toàn bộ chuyến
+                <a class="btn btn-sm btn-light w-100 fw-semibold border" asp-area="Admin" asp-controller="Dispatch" asp-action="Schedule">
+                    Xem lịch đội xe
                 </a>
             }
         </div>

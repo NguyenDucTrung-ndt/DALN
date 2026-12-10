@@ -2,13 +2,9 @@ using System.Net;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using TruckLink.Data;
+using TruckLink.Models.Enums;
 
 namespace TruckLink.Tests;
-
-[CollectionDefinition("Database")]
-public class DatabaseCollection : ICollectionFixture<TestWebApplicationFactory>
-{
-}
 
 [Collection("Database")]
 public class Phase4AuthTests
@@ -21,108 +17,84 @@ public class Phase4AuthTests
     }
 
     [Fact]
-    public async Task Register_Driver_Succeeds_And_CreatesDriverProfile_WithPendingStatus()
+    public async Task PublicRegister_AllowsShipper_And_RejectsDriverOrAdminOrDispatcher()
     {
         var client = _factory.CreateAutoClient();
-        var email = $"driver_{Guid.NewGuid():N}@trucklink.vn";
 
-        var response = await TestAntiForgeryHelper.PostFormAsync(client, "/Account/Register", "/Account/Register", new()
-        {
-            ["SelectedRole"] = "Driver",
-            ["FullName"] = "Nguyễn Văn Tài Xế",
-            ["PhoneNumber"] = "0901234567",
-            ["Email"] = email,
-            ["Password"] = "Driver@123",
-            ["ConfirmPassword"] = "Driver@123"
-        });
-
-        Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
-        Assert.Equal("/Driver", response.Headers.Location?.OriginalString);
-
-        using var scope = _factory.Services.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        var driver = await db.Drivers.Include(d => d.User).FirstOrDefaultAsync(d => d.User.Email == email);
-        Assert.NotNull(driver);
-        Assert.Equal(TruckLink.Models.Enums.AccountVerificationStatus.Pending, driver!.VerificationStatus);
-    }
-
-    [Fact]
-    public async Task Register_Shipper_Succeeds_And_CreatesShipperProfile()
-    {
-        var client = _factory.CreateAutoClient();
-        var email = $"shipper_{Guid.NewGuid():N}@trucklink.vn";
-
-        var response = await TestAntiForgeryHelper.PostFormAsync(client, "/Account/Register?role=Shipper", "/Account/Register", new()
+        // 1. Shipper tự đăng ký thành công
+        var shipperEmail = $"shipper_{Guid.NewGuid():N}@trucklink.vn";
+        var shipperResp = await TestAntiForgeryHelper.PostFormAsync(client, "/Account/Register", "/Account/Register", new()
         {
             ["SelectedRole"] = "Shipper",
             ["FullName"] = "Công ty Vận tải Minh Anh",
             ["PhoneNumber"] = "0912345678",
-            ["Email"] = email,
+            ["Email"] = shipperEmail,
             ["Address"] = "123 Quốc lộ 1A, TP. Hồ Chí Minh",
             ["Password"] = "Shipper@123",
             ["ConfirmPassword"] = "Shipper@123"
         });
+        Assert.Equal(HttpStatusCode.Redirect, shipperResp.StatusCode);
+        Assert.Equal("/Shipper", shipperResp.Headers.Location?.OriginalString);
 
-        Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
-        Assert.Equal("/Shipper", response.Headers.Location?.OriginalString);
+        // 2. Tài xế hoặc Admin không thể tự đăng ký qua cổng công khai
+        var anonClient = _factory.CreateAutoClient();
+        foreach (var forbiddenRole in new[] { "Driver", "Admin", "Dispatcher" })
+        {
+            var blockedResp = await TestAntiForgeryHelper.PostFormAsync(anonClient, "/Account/Register", "/Account/Register", new()
+            {
+                ["SelectedRole"] = forbiddenRole,
+                ["FullName"] = "Self Reg Attempt",
+                ["PhoneNumber"] = "0999888777",
+                ["Email"] = $"blocked_{forbiddenRole}_{Guid.NewGuid():N}@trucklink.vn",
+                ["Address"] = "Hà Nội",
+                ["Password"] = "Blocked@123",
+                ["ConfirmPassword"] = "Blocked@123"
+            });
 
-        using var scope = _factory.Services.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        var shipper = await db.Shippers.Include(s => s.User).FirstOrDefaultAsync(s => s.User.Email == email);
-        Assert.NotNull(shipper);
-        Assert.Equal("123 Quốc lộ 1A, TP. Hồ Chí Minh", shipper!.BusinessAddress);
+            Assert.Equal(HttpStatusCode.OK, blockedResp.StatusCode);
+            var html = WebUtility.HtmlDecode(await blockedResp.Content.ReadAsStringAsync());
+            Assert.Contains("Cổng đăng ký công khai chỉ", html);
+        }
     }
 
     [Fact]
-    public async Task Register_AdminRoleAttempt_IsRejected()
+    public async Task Admin_CreatesEmployeeDriver_And_LoginLogout_Works()
     {
-        var client = _factory.CreateAutoClient();
-        var email = $"fakeadmin_{Guid.NewGuid():N}@trucklink.vn";
+        var adminClient = await TestFleetHelper.CreateLoggedInAdminAsync(_factory);
+        var email = $"emp_drv_{Guid.NewGuid():N}@trucklink.vn";
 
-        var response = await TestAntiForgeryHelper.PostFormAsync(client, "/Account/Register", "/Account/Register", new()
+        var createResp = await TestAntiForgeryHelper.PostFormAsync(
+            adminClient,
+            "/Admin/Drivers/Create",
+            "/Admin/Drivers/Create",
+            new()
+            {
+                ["FullName"] = "Nguyễn Văn Hùng",
+                ["Email"] = email,
+                ["PhoneNumber"] = "0908887776",
+                ["Password"] = "ValidPass123",
+                ["LicenseNumber"] = "GPLX-C-9988",
+                ["LicenseClass"] = "C",
+                ["LicenseExpiryDate"] = DateOnly.FromDateTime(DateTime.Today.AddYears(2)).ToString("yyyy-MM-dd"),
+                ["BaseDepot"] = "TP. Hồ Chí Minh",
+                ["BaseSalary"] = "10500000",
+                ["TripAllowanceRate"] = "400000"
+            });
+
+        Assert.Equal(HttpStatusCode.Redirect, createResp.StatusCode);
+
+        using (var scope = _factory.Services.CreateScope())
         {
-            ["SelectedRole"] = "Admin",
-            ["FullName"] = "Hacker",
-            ["PhoneNumber"] = "0999888777",
-            ["Email"] = email,
-            ["Password"] = "Hacker@123",
-            ["ConfirmPassword"] = "Hacker@123"
-        });
-
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        var html = WebUtility.HtmlDecode(await response.Content.ReadAsStringAsync());
-        Assert.Contains("chỉ hỗ trợ Tài xế hoặc Chủ hàng", html);
-    }
-
-    [Fact]
-    public async Task Login_WithValidAndInvalidCredentials_Works_And_Logout_ClearsSession()
-    {
-        var client = _factory.CreateAutoClient();
-        var email = $"auth_{Guid.NewGuid():N}@trucklink.vn";
-
-        // Đăng ký Driver (tự động đăng nhập)
-        var regResp = await TestAntiForgeryHelper.PostFormAsync(client, "/Account/Register", "/Account/Register", new()
-        {
-            ["SelectedRole"] = "Driver",
-            ["FullName"] = "Tài xế Kiểm thử",
-            ["PhoneNumber"] = "0908887776",
-            ["Email"] = email,
-            ["Password"] = "ValidPass123",
-            ["ConfirmPassword"] = "ValidPass123"
-        });
-        Assert.Equal(HttpStatusCode.Redirect, regResp.StatusCode);
-
-        // Đăng xuất (lấy token từ Dashboard)
-        var logoutResp = await TestAntiForgeryHelper.PostFormAsync(client, "/Driver/Dashboard", "/Account/Logout", new());
-        Assert.Equal(HttpStatusCode.Redirect, logoutResp.StatusCode);
-
-        // Truy cập lại Dashboard sau đăng xuất -> chuyển về Login
-        var afterLogout = await client.GetAsync("/Driver/Dashboard");
-        Assert.Equal(HttpStatusCode.Redirect, afterLogout.StatusCode);
-        Assert.Contains("/Account/Login", afterLogout.Headers.Location?.ToString() ?? string.Empty);
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            var driver = await db.Drivers.Include(d => d.User).FirstOrDefaultAsync(d => d.User.Email == email);
+            Assert.NotNull(driver);
+            Assert.Equal(AccountVerificationStatus.Verified, driver!.VerificationStatus);
+            Assert.StartsWith("TX-", driver.EmployeeCode);
+        }
 
         // Đăng nhập sai mật khẩu
-        var badLogin = await TestAntiForgeryHelper.PostFormAsync(client, "/Account/Login", "/Account/Login", new()
+        var drvClient = _factory.CreateAutoClient();
+        var badLogin = await TestAntiForgeryHelper.PostFormAsync(drvClient, "/Account/Login", "/Account/Login", new()
         {
             ["Email"] = email,
             ["Password"] = "WrongPassword999"
@@ -131,31 +103,28 @@ public class Phase4AuthTests
         var badHtml = WebUtility.HtmlDecode(await badLogin.Content.ReadAsStringAsync());
         Assert.Contains("Email hoặc mật khẩu không chính xác", badHtml);
 
-        // Đăng nhập đúng mật khẩu
-        var goodLogin = await TestAntiForgeryHelper.PostFormAsync(client, "/Account/Login", "/Account/Login", new()
+        // Đăng nhập đúng -> Driver Dashboard
+        var goodLogin = await TestAntiForgeryHelper.PostFormAsync(drvClient, "/Account/Login", "/Account/Login", new()
         {
             ["Email"] = email,
-            ["Password"] = "ValidPass123",
-            ["RememberMe"] = "true"
+            ["Password"] = "ValidPass123"
         });
         Assert.Equal(HttpStatusCode.Redirect, goodLogin.StatusCode);
         Assert.Equal("/Driver", goodLogin.Headers.Location?.OriginalString);
+
+        // Đăng xuất -> chặn vào Dashboard
+        var logoutResp = await TestAntiForgeryHelper.PostFormAsync(drvClient, "/Driver/Dashboard", "/Account/Logout", new());
+        Assert.Equal(HttpStatusCode.Redirect, logoutResp.StatusCode);
+
+        var afterLogout = await drvClient.GetAsync("/Driver/Dashboard");
+        Assert.Equal(HttpStatusCode.Redirect, afterLogout.StatusCode);
+        Assert.Contains("/Account/Login", afterLogout.Headers.Location?.ToString() ?? string.Empty);
     }
 
     [Fact]
-    public async Task RoleAuthorization_Blocks_CrossRoleAccess_And_Allows_OwnRole()
+    public async Task RoleAuthorization_Blocks_CrossRoleAccess_And_Allows_Dispatcher()
     {
-        // 1. Driver không truy cập được Admin hoặc Shipper
-        var driverClient = _factory.CreateAutoClient();
-        await TestAntiForgeryHelper.PostFormAsync(driverClient, "/Account/Register", "/Account/Register", new()
-        {
-            ["SelectedRole"] = "Driver",
-            ["FullName"] = "Driver RBAC",
-            ["PhoneNumber"] = "0901112223",
-            ["Email"] = $"rbac_d_{Guid.NewGuid():N}@trucklink.vn",
-            ["Password"] = "RbacPass123",
-            ["ConfirmPassword"] = "RbacPass123"
-        });
+        var (_, driverClient) = await TestFleetHelper.CreateCompanyDriverAsync(_factory, "p4_rbac");
 
         var driverToAdmin = await driverClient.GetAsync("/Admin/Dashboard");
         Assert.Equal(HttpStatusCode.Redirect, driverToAdmin.StatusCode);
@@ -165,21 +134,14 @@ public class Phase4AuthTests
         Assert.Equal(HttpStatusCode.Redirect, driverToShipper.StatusCode);
         Assert.Contains("/Account/AccessDenied", driverToShipper.Headers.Location?.ToString() ?? string.Empty);
 
-        // 2. Admin đăng nhập từ AdminSeed truy cập được Admin/Dashboard nhưng không vào Driver/Dashboard
-        var adminClient = _factory.CreateAutoClient();
-        var adminLogin = await TestAntiForgeryHelper.PostFormAsync(adminClient, "/Account/Login", "/Account/Login", new()
-        {
-            ["Email"] = TestWebApplicationFactory.TestAdminEmail,
-            ["Password"] = TestWebApplicationFactory.TestAdminPassword
-        });
-        Assert.Equal(HttpStatusCode.Redirect, adminLogin.StatusCode);
-        Assert.Equal("/Admin", adminLogin.Headers.Location?.OriginalString);
+        var (_, dispatcherClient) = await TestFleetHelper.CreateDispatcherAsync(_factory);
+        Assert.Equal(HttpStatusCode.OK, (await dispatcherClient.GetAsync("/Admin/Dispatch")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await dispatcherClient.GetAsync("/Admin/Maintenance")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await dispatcherClient.GetAsync("/Admin/Finance")).StatusCode);
 
-        var adminDash = await adminClient.GetAsync("/Admin/Dashboard");
-        Assert.Equal(HttpStatusCode.OK, adminDash.StatusCode);
-
-        var adminToDriver = await adminClient.GetAsync("/Driver/Dashboard");
-        Assert.Equal(HttpStatusCode.Redirect, adminToDriver.StatusCode);
-        Assert.Contains("/Account/AccessDenied", adminToDriver.Headers.Location?.ToString() ?? string.Empty);
+        // Dispatcher bị chặn khỏi AuditLogs và VehicleCatalog (chỉ Admin)
+        var dispToAudit = await dispatcherClient.GetAsync("/Admin/AuditLogs");
+        Assert.Equal(HttpStatusCode.Redirect, dispToAudit.StatusCode);
+        Assert.Contains("/Account/AccessDenied", dispToAudit.Headers.Location?.ToString() ?? string.Empty);
     }
 }

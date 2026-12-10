@@ -33,6 +33,13 @@ public static class SeedData
                 Name = "Admin",
                 NormalizedName = "ADMIN",
                 ConcurrencyStamp = "8b3c1a2e-1111-4a00-8000-000000000003"
+            },
+            new IdentityRole
+            {
+                Id = "role-dispatcher-004",
+                Name = "Dispatcher",
+                NormalizedName = "DISPATCHER",
+                ConcurrencyStamp = "8b3c1a2e-1111-4a00-8000-000000000004"
             }
         );
 
@@ -65,6 +72,18 @@ public static class SeedData
             new LoadCapacity { Id = 7, Label = "15 tấn", WeightTons = 15.00m, IsActive = true, DisplayOrder = 7 },
             new LoadCapacity { Id = 8, Label = "20 tấn", WeightTons = 20.00m, IsActive = true, DisplayOrder = 8 },
             new LoadCapacity { Id = 9, Label = "30 tấn", WeightTons = 30.00m, IsActive = true, DisplayOrder = 9 }
+        );
+
+        var seedPricingDate = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+        modelBuilder.Entity<PricingRule>().HasData(
+            new PricingRule { Id = 1, Name = "Xe tải nhỏ / Van tải (0.5 - 2 tấn)", VehicleTypeId = 5, BodyTypeId = null, MinPayloadTons = 0.50m, MaxPayloadTons = 2.00m, BaseFare = 400_000m, PricePerKm = 14_000m, ColdChainSurchargePercent = 0m, IsActive = true, UpdatedAt = seedPricingDate },
+            new PricingRule { Id = 2, Name = "Xe tải nhẹ & trung (1 - 5 tấn)", VehicleTypeId = 1, BodyTypeId = null, MinPayloadTons = 1.00m, MaxPayloadTons = 5.00m, BaseFare = 700_000m, PricePerKm = 19_000m, ColdChainSurchargePercent = 0m, IsActive = true, UpdatedAt = seedPricingDate },
+            new PricingRule { Id = 3, Name = "Xe tải nặng (5.1 - 10 tấn)", VehicleTypeId = 1, BodyTypeId = null, MinPayloadTons = 5.10m, MaxPayloadTons = 10.00m, BaseFare = 1_100_000m, PricePerKm = 26_000m, ColdChainSurchargePercent = 0m, IsActive = true, UpdatedAt = seedPricingDate },
+            new PricingRule { Id = 4, Name = "Xe tải siêu trọng (10.1 - 25 tấn)", VehicleTypeId = 1, BodyTypeId = null, MinPayloadTons = 10.10m, MaxPayloadTons = 25.00m, BaseFare = 1_600_000m, PricePerKm = 34_000m, ColdChainSurchargePercent = 0m, IsActive = true, UpdatedAt = seedPricingDate },
+            new PricingRule { Id = 5, Name = "Xe tải đông lạnh bảo ôn (1 - 15 tấn)", VehicleTypeId = 1, BodyTypeId = 4, MinPayloadTons = 1.00m, MaxPayloadTons = 15.00m, BaseFare = 1_200_000m, PricePerKm = 28_000m, ColdChainSurchargePercent = 20.00m, IsActive = true, UpdatedAt = seedPricingDate },
+            new PricingRule { Id = 6, Name = "Xe ben chở vật liệu (2 - 25 tấn)", VehicleTypeId = 4, BodyTypeId = 6, MinPayloadTons = 2.00m, MaxPayloadTons = 25.00m, BaseFare = 900_000m, PricePerKm = 25_000m, ColdChainSurchargePercent = 0m, IsActive = true, UpdatedAt = seedPricingDate },
+            new PricingRule { Id = 7, Name = "Xe đầu kéo sơ-mi rơ-moóc (10 - 40 tấn)", VehicleTypeId = 2, BodyTypeId = null, MinPayloadTons = 10.00m, MaxPayloadTons = 40.00m, BaseFare = 2_200_000m, PricePerKm = 38_000m, ColdChainSurchargePercent = 0m, IsActive = true, UpdatedAt = seedPricingDate },
+            new PricingRule { Id = 8, Name = "Xe Container 20ft / 40ft (15 - 40 tấn)", VehicleTypeId = 3, BodyTypeId = null, MinPayloadTons = 15.00m, MaxPayloadTons = 40.00m, BaseFare = 2_500_000m, PricePerKm = 42_000m, ColdChainSurchargePercent = 0m, IsActive = true, UpdatedAt = seedPricingDate }
         );
     }
 }

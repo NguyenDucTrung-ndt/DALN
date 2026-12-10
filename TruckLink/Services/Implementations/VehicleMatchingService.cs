@@ -7,7 +7,7 @@ using TruckLink.Services.Interfaces;
 namespace TruckLink.Services.Implementations;
 
 /// <summary>
-/// Dịch vụ đối chiếu điều kiện kỹ thuật phương tiện với yêu cầu chuyến hàng tại tầng Backend (BR-07).
+/// Dịch vụ đối chiếu điều kiện kỹ thuật phương tiện, hạn đăng kiểm, trạng thái vận hành và hạng GPLX tài xế tại tầng Backend.
 /// </summary>
 public class VehicleMatchingService : IVehicleMatchingService
 {
@@ -21,6 +21,7 @@ public class VehicleMatchingService : IVehicleMatchingService
     public VehicleMatchResult CheckCompatibility(Vehicle vehicle, ShipmentRequirement requirement)
     {
         var reasons = new List<string>();
+        var today = DateOnly.FromDateTime(DateTime.Today);
 
         if (vehicle.IsDeleted)
         {
@@ -32,9 +33,16 @@ public class VehicleMatchingService : IVehicleMatchingService
             reasons.Add("Phương tiện chưa được Quản trị viên xác minh.");
         }
 
-        if (!vehicle.IsAvailable)
+        if (!vehicle.IsAvailable || vehicle.OperationalStatus is VehicleOperationalStatus.Maintenance or VehicleOperationalStatus.Inactive)
         {
-            reasons.Add("Phương tiện đang ở trạng thái tạm nghỉ.");
+            reasons.Add(vehicle.OperationalStatus == VehicleOperationalStatus.Maintenance
+                ? "Xe đang bảo dưỡng tại xưởng."
+                : "Phương tiện đang tạm ngưng hoạt động.");
+        }
+
+        if (vehicle.InspectionExpiryDate.HasValue && vehicle.InspectionExpiryDate.Value < today)
+        {
+            reasons.Add($"Xe đã hết hạn đăng kiểm từ {vehicle.InspectionExpiryDate.Value:dd/MM/yyyy}.");
         }
 
         if (vehicle.VehicleTypeId != requirement.RequiredVehicleTypeId)
@@ -85,15 +93,51 @@ public class VehicleMatchingService : IVehicleMatchingService
         return new VehicleMatchResult(reasons.Count == 0, reasons);
     }
 
+    public DriverLicenseCheckResult CheckDriverLicenseCompatibility(string? licenseClass, Vehicle vehicle)
+    {
+        var normalized = (licenseClass ?? string.Empty).Trim().ToUpperInvariant();
+        if (string.IsNullOrEmpty(normalized))
+        {
+            return new DriverLicenseCheckResult(false, "Tài xế chưa cập nhật hạng GPLX.");
+        }
+
+        var requiresFc = vehicle.VehicleType?.SupportsContainer == true
+                         || vehicle.VehicleTypeId is 2 or 3
+                         || vehicle.ContainerSizeFeet.HasValue;
+
+        if (requiresFc)
+        {
+            return normalized == "FC"
+                ? new DriverLicenseCheckResult(true, null)
+                : new DriverLicenseCheckResult(false, $"Xe đầu kéo / Container yêu cầu tài xế có GPLX hạng FC (hiện tại: {normalized}).");
+        }
+
+        if (vehicle.PayloadCapacityTons >= 3.5m)
+        {
+            var ok = normalized is "C" or "D" or "E" or "FC";
+            return ok
+                ? new DriverLicenseCheckResult(true, null)
+                : new DriverLicenseCheckResult(false, $"Xe tải {vehicle.PayloadCapacityTons:0.##} tấn (≥ 3.5T) yêu cầu GPLX hạng C trở lên (hiện tại: {normalized}).");
+        }
+
+        var okLight = normalized is "B2" or "C" or "D" or "E" or "FC";
+        return okLight
+            ? new DriverLicenseCheckResult(true, null)
+            : new DriverLicenseCheckResult(false, $"Hạng GPLX '{normalized}' không hợp lệ để lái xe tải nhẹ.");
+    }
+
     public IQueryable<Shipment> FilterCompatibleShipments(IQueryable<Shipment> query, int driverId, int? specificVehicleId = null)
     {
+        var today = DateOnly.FromDateTime(DateTime.Today);
         return query.Where(s =>
             s.Requirement != null &&
             _dbContext.Vehicles.Any(v =>
                 v.DriverId == driverId &&
                 !v.IsDeleted &&
                 v.VerificationStatus == VehicleVerificationStatus.Verified &&
+                v.OperationalStatus == VehicleOperationalStatus.Ready &&
                 v.IsAvailable &&
+                (!v.InspectionExpiryDate.HasValue || v.InspectionExpiryDate.Value >= today) &&
                 (!specificVehicleId.HasValue || v.Id == specificVehicleId.Value) &&
                 v.VehicleTypeId == s.Requirement.RequiredVehicleTypeId &&
                 (!s.Requirement.RequiredBodyTypeId.HasValue || v.BodyTypeId == s.Requirement.RequiredBodyTypeId.Value) &&
@@ -109,12 +153,16 @@ public class VehicleMatchingService : IVehicleMatchingService
         ShipmentRequirement requirement,
         CancellationToken cancellationToken = default)
     {
+        var today = DateOnly.FromDateTime(DateTime.Today);
         return await _dbContext.Vehicles
             .AsNoTracking()
             .Where(v =>
+                v.Driver != null &&
                 !v.IsDeleted &&
                 v.VerificationStatus == VehicleVerificationStatus.Verified &&
+                v.OperationalStatus == VehicleOperationalStatus.Ready &&
                 v.IsAvailable &&
+                (!v.InspectionExpiryDate.HasValue || v.InspectionExpiryDate.Value >= today) &&
                 v.Driver.VerificationStatus == AccountVerificationStatus.Verified &&
                 v.Driver.User.IsActive &&
                 v.VehicleTypeId == requirement.RequiredVehicleTypeId &&
@@ -125,7 +173,7 @@ public class VehicleMatchingService : IVehicleMatchingService
                 (!requirement.MinWidthMeters.HasValue || (v.WidthMeters.HasValue && v.WidthMeters.Value >= requirement.MinWidthMeters.Value)) &&
                 (!requirement.MinHeightMeters.HasValue || (v.HeightMeters.HasValue && v.HeightMeters.Value >= requirement.MinHeightMeters.Value)) &&
                 (!requirement.MinVolumeM3.HasValue || (v.CargoVolumeM3.HasValue && v.CargoVolumeM3.Value >= requirement.MinVolumeM3.Value)))
-            .Select(v => v.Driver.UserId)
+            .Select(v => v.Driver!.UserId)
             .Distinct()
             .ToListAsync(cancellationToken);
     }

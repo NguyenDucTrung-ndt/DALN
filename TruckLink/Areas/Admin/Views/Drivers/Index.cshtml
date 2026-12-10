@@ -1,73 +1,166 @@
 @model IReadOnlyList<Driver>
 @{
-    ViewData["Title"] = "Quản lý Tài xế";
+    ViewData["Title"] = "Đội ngũ Tài xế công ty";
     var keyword = ViewBag.Keyword as string;
     var status = ViewBag.Status as AccountVerificationStatus?;
+    var depot = ViewBag.Depot as string;
+    var availability = ViewBag.Availability as DriverAvailabilityStatus?;
+    var licenseClass = ViewBag.LicenseClass as string;
+    var expiringSoon = (bool)(ViewBag.ExpiringSoon ?? false);
+    var depots = ViewBag.Depots as string[] ?? Array.Empty<string>();
+    var page = (int)(ViewBag.Page ?? 1);
+    var totalPages = (int)(ViewBag.TotalPages ?? 1);
+    var totalDrivers = (int)(ViewBag.TotalDrivers ?? 0);
+    var filteredCount = (int)(ViewBag.FilteredCount ?? 0);
+    var today = DateOnly.FromDateTime(DateTime.Today);
+    var alertLimit = today.AddDays(30);
 }
 
-<h1 class="h4 fw-bold text-dark mb-3">Danh sách Tài xế</h1>
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+        <h2 class="h5 fw-bold text-dark mb-0">Danh sách Tài xế nhân viên (@totalDrivers tài xế)</h2>
+        <div class="small text-secondary">Đang hiển thị @Model.Count / @filteredCount tài xế theo bộ lọc</div>
+    </div>
+    <a class="adm-btn-primary text-decoration-none" asp-action="Create">+ Thêm tài xế nhân viên</a>
+</div>
 
-<div class="tl-card p-3 mb-4">
+<div class="adm-card mb-3">
     <form method="get" class="row g-2 align-items-end">
-        <div class="col-md-5">
-            <label class="form-label small fw-medium" for="keyword">Tìm kiếm</label>
-            <input id="keyword" name="keyword" value="@keyword" class="form-control tl-form-control" placeholder="Họ tên, email hoặc số điện thoại" />
+        <div class="col-md-3">
+            <label class="form-label small fw-medium mb-1" for="keyword">Tìm kiếm</label>
+            <input id="keyword" name="keyword" value="@keyword" class="form-control form-control-sm" placeholder="Mã NV, họ tên, GPLX, SĐT..." />
         </div>
-        <div class="col-md-4">
-            <label class="form-label small fw-medium" for="status">Trạng thái</label>
-            <select id="status" name="status" class="form-select tl-form-control">
+        <div class="col-md-2">
+            <label class="form-label small fw-medium mb-1" for="depot">Bãi xe / Chi nhánh</label>
+            <select id="depot" name="depot" class="form-select form-select-sm">
                 <option value="">-- Tất cả --</option>
-                <option value="0" selected="@(status == AccountVerificationStatus.Pending)">Chờ xác minh</option>
-                <option value="1" selected="@(status == AccountVerificationStatus.Verified)">Đã xác minh</option>
-                <option value="2" selected="@(status == AccountVerificationStatus.Rejected)">Bị từ chối</option>
-                <option value="3" selected="@(status == AccountVerificationStatus.Suspended)">Đang khóa</option>
+                @foreach (var d in depots)
+                {
+                    <option value="@d" selected="@(depot == d)">@d</option>
+                }
             </select>
         </div>
-        <div class="col-md-3 d-flex gap-2">
-            <button type="submit" class="btn btn-tl-primary flex-grow-1">Lọc</button>
-            <a asp-action="Index" class="btn btn-tl-outline">Xóa</a>
+        <div class="col-md-2">
+            <label class="form-label small fw-medium mb-1" for="licenseClass">Hạng GPLX</label>
+            <select id="licenseClass" name="licenseClass" class="form-select form-select-sm">
+                <option value="">-- Tất cả --</option>
+                <option value="B2" selected="@(licenseClass == "B2")">Hạng B2</option>
+                <option value="C" selected="@(licenseClass == "C")">Hạng C</option>
+                <option value="FC" selected="@(licenseClass == "FC")">Hạng FC</option>
+            </select>
+        </div>
+        <div class="col-md-2">
+            <label class="form-label small fw-medium mb-1" for="availability">Trạng thái trực</label>
+            <select id="availability" name="availability" class="form-select form-select-sm">
+                <option value="">-- Tất cả --</option>
+                <option value="0" selected="@(availability == DriverAvailabilityStatus.Available)">Sẵn sàng</option>
+                <option value="1" selected="@(availability == DriverAvailabilityStatus.OnTrip)">Đang chạy</option>
+                <option value="2" selected="@(availability == DriverAvailabilityStatus.OnLeave)">Nghỉ phép</option>
+            </select>
+        </div>
+        <div class="col-md-3 d-flex flex-wrap gap-2 align-items-center">
+            <div class="form-check small mb-0 me-1">
+                <input class="form-check-input" type="checkbox" id="expiringSoon" name="expiringSoon" value="true" checked="@expiringSoon" />
+                <label class="form-check-label" for="expiringSoon">GPLX ≤ 30 ngày</label>
+            </div>
+            <button type="submit" class="btn btn-sm btn-tl-primary">Lọc</button>
+            <a asp-action="Index" class="btn btn-sm btn-tl-outline">Xóa</a>
         </div>
     </form>
 </div>
 
-<div class="tl-card p-3">
+<div class="adm-card">
     <div class="table-responsive">
-        <table class="table align-middle mb-0">
-            <thead class="table-light small">
+        <table class="table align-middle mb-0 small">
+            <thead class="table-light">
                 <tr>
-                    <th>Tài xế</th>
-                    <th>Email / SĐT</th>
-                    <th>Số xe</th>
+                    <th>Mã NV</th>
+                    <th>Họ tên &amp; Liên hệ</th>
+                    <th>Bãi xe</th>
+                    <th>GPLX</th>
+                    <th>Xe phụ trách</th>
+                    <th>Trực chuyến</th>
                     <th>Xác minh</th>
-                    <th>Trạng thái TK</th>
-                    <th></th>
+                    <th class="text-end">Thao tác</th>
                 </tr>
             </thead>
-            <tbody class="small">
+            <tbody>
                 @foreach (var d in Model)
                 {
                     var (badge, label) = d.VerificationStatus switch
                     {
-                        AccountVerificationStatus.Verified => ("bg-success", "Đã xác minh"),
-                        AccountVerificationStatus.Rejected => ("bg-danger", "Từ chối"),
-                        AccountVerificationStatus.Suspended => ("bg-dark", "Bị khóa"),
-                        _ => ("bg-warning text-dark", "Chờ duyệt")
+                        AccountVerificationStatus.Verified => ("adm-pill-green", "Đã duyệt"),
+                        AccountVerificationStatus.Rejected => ("adm-pill-red", "Từ chối"),
+                        AccountVerificationStatus.Suspended => ("adm-pill-red", "Bị khóa"),
+                        _ => ("adm-pill-amber", "Chờ duyệt")
                     };
+                    var (availClass, availText) = d.AvailabilityStatus switch
+                    {
+                        DriverAvailabilityStatus.OnTrip => ("adm-pill-teal", "Đang chạy"),
+                        DriverAvailabilityStatus.OnLeave => ("adm-pill-amber", "Nghỉ phép"),
+                        _ => ("adm-pill-green", "Sẵn sàng")
+                    };
+                    var isExpiring = d.LicenseExpiryDate.HasValue && d.LicenseExpiryDate.Value <= alertLimit;
                     <tr>
-                        <td class="fw-semibold">@d.User.FullName</td>
+                        <td class="fw-bold text-primary">@(d.EmployeeCode ?? $"#{d.Id}")</td>
                         <td>
-                            <div>@d.User.Email</div>
-                            <div class="text-secondary">@d.User.PhoneNumber</div>
+                            <div class="fw-semibold text-dark">@d.User.FullName</div>
+                            <div class="text-secondary">@d.User.PhoneNumber • @d.User.Email</div>
                         </td>
-                        <td>@d.Vehicles.Count</td>
-                        <td><span class="badge @badge">@label</span></td>
-                        <td>@(d.User.IsActive ? "Hoạt động" : "Đang khóa")</td>
+                        <td>@(d.BaseDepot ?? "Chưa phân bãi")</td>
+                        <td>
+                            <span class="fw-semibold">Hạng @(d.LicenseClass ?? "-")</span>
+                            <div class="text-secondary">
+                                @if (d.LicenseExpiryDate.HasValue)
+                                {
+                                    <span class="@(isExpiring ? "text-danger fw-semibold" : "")">
+                                        HSD: @d.LicenseExpiryDate.Value.ToString("dd/MM/yyyy")
+                                    </span>
+                                }
+                                else
+                                {
+                                    <span>Chưa có HSD</span>
+                                }
+                            </div>
+                        </td>
+                        <td>
+                            @if (d.Vehicles.Count > 0)
+                            {
+                                <span>@string.Join(", ", d.Vehicles.Select(v => v.LicensePlate))</span>
+                            }
+                            else
+                            {
+                                <span class="text-secondary">Xe điều phối linh hoạt</span>
+                            }
+                        </td>
+                        <td><span class="adm-pill @availClass">@availText</span></td>
+                        <td><span class="adm-pill @badge">@label</span></td>
                         <td class="text-end">
-                            <a class="btn btn-sm btn-outline-primary" asp-action="Details" asp-route-id="@d.Id">Kiểm tra</a>
+                            <a class="btn btn-sm btn-outline-primary" asp-action="Details" asp-route-id="@d.Id">Chi tiết</a>
                         </td>
                     </tr>
                 }
             </tbody>
         </table>
     </div>
+
+    @if (totalPages > 1)
+    {
+        <div class="d-flex justify-content-between align-items-center pt-3 border-top mt-3 small">
+            <span class="text-secondary">Trang @(page) / @totalPages</span>
+            <div class="btn-group btn-group-sm">
+                @for (var p = 1; p <= totalPages; p++)
+                {
+                    <a class="btn @(p == page ? "btn-primary" : "btn-outline-secondary")"
+                       asp-action="Index"
+                       asp-route-page="@p"
+                       asp-route-keyword="@keyword"
+                       asp-route-depot="@depot"
+                       asp-route-licenseClass="@licenseClass"
+                       asp-route-availability="@availability"
+                       asp-route-expiringSoon="@expiringSoon">@p</a>
+                }
+            </div>
+        </div>
+    }
 </div>

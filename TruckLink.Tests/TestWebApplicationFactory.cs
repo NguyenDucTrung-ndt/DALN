@@ -29,7 +29,8 @@ public class TestWebApplicationFactory : WebApplicationFactory<Program>
                 ["ConnectionStrings:DefaultConnection"] = TestConnectionString,
                 ["AdminSeed:Email"] = TestAdminEmail,
                 ["AdminSeed:Password"] = TestAdminPassword,
-                ["AdminSeed:FullName"] = "Admin Kiểm Thử"
+                ["AdminSeed:FullName"] = "Admin Kiểm Thử",
+                ["FleetDemoSeed:Enabled"] = "false"
             });
         });
 

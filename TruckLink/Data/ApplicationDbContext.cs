@@ -29,6 +29,11 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
     public DbSet<Review> Reviews => Set<Review>();
     public DbSet<Complaint> Complaints => Set<Complaint>();
     public DbSet<AdminAuditLog> AdminAuditLogs => Set<AdminAuditLog>();
+    public DbSet<PricingRule> PricingRules => Set<PricingRule>();
+    public DbSet<VehicleMaintenance> VehicleMaintenances => Set<VehicleMaintenance>();
+    public DbSet<TripExpense> TripExpenses => Set<TripExpense>();
+    public DbSet<Invoice> Invoices => Set<Invoice>();
+    public DbSet<DriverSettlement> DriverSettlements => Set<DriverSettlement>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {

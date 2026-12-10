@@ -38,6 +38,9 @@ public class Shipment
     public DateTime PickupTime { get; set; }
     public DateTime ExpectedDeliveryTime { get; set; }
     public decimal OfferedPrice { get; set; }
+    public decimal? QuotedPrice { get; set; }
+    public decimal? FinalPrice { get; set; }
+    public PaymentStatus PaymentStatus { get; set; } = PaymentStatus.Unpaid;
     public string? Notes { get; set; }
 
     // Nhóm trạng thái & kiểm soát đồng thời
@@ -60,4 +63,6 @@ public class Shipment
     public ICollection<ShipmentStatusHistory> StatusHistories { get; set; } = new List<ShipmentStatusHistory>();
     public ICollection<Review> Reviews { get; set; } = new List<Review>();
     public ICollection<Complaint> Complaints { get; set; } = new List<Complaint>();
+    public ICollection<TripExpense> Expenses { get; set; } = new List<TripExpense>();
+    public Invoice? Invoice { get; set; }
 }

@@ -19,35 +19,34 @@ public class Phase8BookingConcurrencyTests
     }
 
     [Fact]
-    public async Task ConcurrentAcceptShipment_FourDriversAtOnce_OnlyOneSucceeds_And_ShipperSeesDriverInfo()
+    public async Task ConcurrentDispatchAssignment_FourDispatchersAtOnce_OnlyOneSucceeds_And_ShipperSeesDriverInfo()
     {
-        var shipperEmail = $"p8_shp_{Guid.NewGuid():N}@trucklink.vn";
-        var shipperClient = _factory.CreateAutoClient();
-        await TestAntiForgeryHelper.PostFormAsync(shipperClient, "/Account/Register?role=Shipper", "/Account/Register", new()
-        {
-            ["SelectedRole"] = "Shipper",
-            ["FullName"] = "Shipper FCFS",
-            ["PhoneNumber"] = "0901119999",
-            ["Email"] = shipperEmail,
-            ["Address"] = "TP. Hồ Chí Minh",
-            ["Password"] = "ShipperPass123",
-            ["ConfirmPassword"] = "ShipperPass123"
-        });
+        var shipperClient = await TestFleetHelper.RegisterShipperAsync(_factory, "p8_shp");
+        var (dispatcherUser, _) = await TestFleetHelper.CreateDispatcherAsync(_factory);
 
-        var driverAccounts = new List<(string UserId, int DriverId, int VehicleId, string Phone, string Plate)>();
+        var dispatchPairs = new List<(string Phone, string Plate, int DriverId, int VehicleId)>();
         for (var i = 0; i < 4; i++)
         {
-            var email = $"p8_drv_{i}_{Guid.NewGuid():N}@trucklink.vn";
-            var c = _factory.CreateAutoClient();
-            await TestAntiForgeryHelper.PostFormAsync(c, "/Account/Register", "/Account/Register", new()
+            var (drv, _) = await TestFleetHelper.CreateCompanyDriverAsync(_factory, $"p8_drv_{i}", "C");
+            using var scope = _factory.Services.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            var plate = $"51F{Random.Shared.Next(10000, 99999)}";
+            var v = new Vehicle
             {
-                ["SelectedRole"] = "Driver",
-                ["FullName"] = $"Tài xế FCFS {i}",
-                ["PhoneNumber"] = $"098800010{i}",
-                ["Email"] = email,
-                ["Password"] = "DriverPass123",
-                ["ConfirmPassword"] = "DriverPass123"
-            });
+                DriverId = drv.Id,
+                LicensePlate = plate,
+                VehicleTypeId = 1,
+                BodyTypeId = 1,
+                PayloadCapacityTons = 8.0m,
+                HomeDepot = "TP. Hồ Chí Minh",
+                InspectionExpiryDate = DateOnly.FromDateTime(DateTime.Today.AddMonths(6)),
+                VerificationStatus = VehicleVerificationStatus.Verified,
+                OperationalStatus = VehicleOperationalStatus.Ready,
+                IsAvailable = true
+            };
+            db.Vehicles.Add(v);
+            await db.SaveChangesAsync();
+            dispatchPairs.Add((drv.User.PhoneNumber!, plate, drv.Id, v.Id));
         }
 
         int shipmentId;
@@ -57,40 +56,14 @@ public class Phase8BookingConcurrencyTests
         using (var scope = _factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            var shipper = await db.Shippers.Include(s => s.User).FirstAsync(s => s.User.Email == shipperEmail);
+            var shipper = await db.Shippers.Include(s => s.User).OrderByDescending(s => s.Id).FirstAsync();
             shipperUserId = shipper.UserId;
-
-            var recentDrivers = await db.Drivers
-                .Include(d => d.User)
-                .Where(d => d.User.Email!.StartsWith("p8_drv_"))
-                .OrderByDescending(d => d.Id)
-                .Take(4)
-                .ToListAsync();
-
-            foreach (var d in recentDrivers)
-            {
-                d.VerificationStatus = AccountVerificationStatus.Verified;
-                var plate = $"51F{Random.Shared.Next(10000, 99999)}";
-                var v = new Vehicle
-                {
-                    DriverId = d.Id,
-                    LicensePlate = plate,
-                    VehicleTypeId = 1,
-                    BodyTypeId = 1,
-                    PayloadCapacityTons = 8.0m,
-                    VerificationStatus = VehicleVerificationStatus.Verified,
-                    IsAvailable = true
-                };
-                db.Vehicles.Add(v);
-                await db.SaveChangesAsync();
-                driverAccounts.Add((d.UserId, d.Id, v.Id, d.User.PhoneNumber!, plate));
-            }
 
             var shipment = new Shipment
             {
-                ShipmentCode = $"TL-FCFS-{Guid.NewGuid().ToString("N")[..5].ToUpper()}",
+                ShipmentCode = $"TL-DISP-{Guid.NewGuid().ToString("N")[..5].ToUpper()}",
                 ShipperId = shipper.Id,
-                CargoName = "Hàng đồng thời FCFS",
+                CargoName = "Hàng điều phối đồng thời",
                 CargoType = "Hàng tiêu dùng & FMCG",
                 WeightTons = 5.0m,
                 PickupProvince = "TP. Hồ Chí Minh",
@@ -115,16 +88,17 @@ public class Phase8BookingConcurrencyTests
             initialRowVersion = shipment.RowVersion;
         }
 
-        // Trước khi nhận, Shipper KHÔNG thấy thông tin tài xế
+        // Trước khi điều xe, Shipper KHÔNG thấy thông tin tài xế
         var beforeHtml = WebUtility.HtmlDecode(await shipperClient.GetStringAsync($"/Shipper/Shipments/Details/{shipmentId}"));
         Assert.Contains("sẽ hiển thị tại đây ngay sau khi có tài xế nhận chuyến thành công", beforeHtml);
 
-        // Chạy đồng thời 4 luồng nhận cùng 1 chuyến với DbContext scope riêng
-        var tasks = driverAccounts.Select(async d =>
+        // Chạy đồng thời 4 luồng điều phối cùng 1 đơn hàng
+        var tasks = dispatchPairs.Select(async pair =>
         {
             using var scope = _factory.Services.CreateScope();
-            var bookingService = scope.ServiceProvider.GetRequiredService<IBookingService>();
-            return await bookingService.AcceptShipmentAsync(shipmentId, d.VehicleId, d.UserId, initialRowVersion);
+            var dispatchService = scope.ServiceProvider.GetRequiredService<IDispatchService>();
+            return await dispatchService.AssignShipmentAsync(
+                shipmentId, pair.VehicleId, pair.DriverId, 4600000m, dispatcherUser.Id, "Ưu tiên", initialRowVersion);
         }).ToList();
 
         var results = await Task.WhenAll(tasks);
@@ -132,7 +106,6 @@ public class Phase8BookingConcurrencyTests
         Assert.Equal(1, results.Count(r => r.Succeeded));
         Assert.Equal(3, results.Count(r => !r.Succeeded));
 
-        // Kiểm tra DB chỉ có đúng 1 Booking Active và Shipper có Notification
         string winnerPhone;
         string winnerPlate;
         using (var verifyScope = _factory.Services.CreateScope())
@@ -142,7 +115,7 @@ public class Phase8BookingConcurrencyTests
             Assert.Single(bookings);
             Assert.Equal(BookingStatus.Active, bookings[0].Status);
 
-            var winner = driverAccounts.First(d => d.DriverId == bookings[0].DriverId);
+            var winner = dispatchPairs.First(p => p.DriverId == bookings[0].DriverId);
             winnerPhone = winner.Phone;
             winnerPlate = winner.Plate;
 
@@ -152,65 +125,57 @@ public class Phase8BookingConcurrencyTests
             Assert.Single(notifs);
         }
 
-        // Sau khi nhận thành công, Shipper xem được SĐT và biển số của đúng tài xế thắng
         var afterHtml = WebUtility.HtmlDecode(await shipperClient.GetStringAsync($"/Shipper/Shipments/Details/{shipmentId}"));
         Assert.Contains(winnerPhone, afterHtml);
         Assert.Contains(winnerPlate, afterHtml);
     }
 
     [Fact]
-    public async Task AcceptShipment_Rejects_UnverifiedDriver_MismatchedVehicle_And_CancelledShipment()
+    public async Task DispatchAssign_Rejects_BadLicense_MaintenanceVehicle_And_CancelledShipment()
     {
-        var shipperEmail = $"p8_err_s_{Guid.NewGuid():N}@trucklink.vn";
-        var sClient = _factory.CreateAutoClient();
-        await TestAntiForgeryHelper.PostFormAsync(sClient, "/Account/Register?role=Shipper", "/Account/Register", new()
-        {
-            ["SelectedRole"] = "Shipper",
-            ["FullName"] = "Shipper Error Cases",
-            ["PhoneNumber"] = "0901231231",
-            ["Email"] = shipperEmail,
-            ["Address"] = "Đà Nẵng",
-            ["Password"] = "ShipperPass123",
-            ["ConfirmPassword"] = "ShipperPass123"
-        });
-
-        var drvEmail = $"p8_err_d_{Guid.NewGuid():N}@trucklink.vn";
-        var dClient = _factory.CreateAutoClient();
-        await TestAntiForgeryHelper.PostFormAsync(dClient, "/Account/Register", "/Account/Register", new()
-        {
-            ["SelectedRole"] = "Driver",
-            ["FullName"] = "Driver Error Cases",
-            ["PhoneNumber"] = "0904564564",
-            ["Email"] = drvEmail,
-            ["Password"] = "DriverPass123",
-            ["ConfirmPassword"] = "DriverPass123"
-        });
+        await TestFleetHelper.RegisterShipperAsync(_factory, "p8_err_s");
+        var (dispatcherUser, _) = await TestFleetHelper.CreateDispatcherAsync(_factory);
+        var (drvB2, _) = await TestFleetHelper.CreateCompanyDriverAsync(_factory, "p8_err_b2", "B2");
+        var (drvC, _) = await TestFleetHelper.CreateCompanyDriverAsync(_factory, "p8_err_c", "C");
 
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        var bookingService = scope.ServiceProvider.GetRequiredService<IBookingService>();
+        var dispatchService = scope.ServiceProvider.GetRequiredService<IDispatchService>();
+        var shipper = await db.Shippers.OrderByDescending(s => s.Id).FirstAsync();
 
-        var shipper = await db.Shippers.Include(s => s.User).FirstAsync(s => s.User.Email == shipperEmail);
-        var driver = await db.Drivers.Include(d => d.User).FirstAsync(d => d.User.Email == drvEmail);
-
-        var smallVehicle = new Vehicle
+        var truck8T = new Vehicle
         {
-            DriverId = driver.Id,
+            DriverId = drvC.Id,
             LicensePlate = $"43C{Random.Shared.Next(10000, 99999)}",
             VehicleTypeId = 1,
             BodyTypeId = 1,
-            PayloadCapacityTons = 2.0m,
+            PayloadCapacityTons = 8.0m,
+            HomeDepot = "Đà Nẵng",
+            InspectionExpiryDate = DateOnly.FromDateTime(DateTime.Today.AddMonths(6)),
             VerificationStatus = VehicleVerificationStatus.Verified,
+            OperationalStatus = VehicleOperationalStatus.Ready,
             IsAvailable = true
         };
-        db.Vehicles.Add(smallVehicle);
+        var truckMaint = new Vehicle
+        {
+            DriverId = null,
+            LicensePlate = $"43M{Random.Shared.Next(10000, 99999)}",
+            VehicleTypeId = 1,
+            BodyTypeId = 1,
+            PayloadCapacityTons = 8.0m,
+            HomeDepot = "Đà Nẵng",
+            VerificationStatus = VehicleVerificationStatus.Verified,
+            OperationalStatus = VehicleOperationalStatus.Maintenance,
+            IsAvailable = false
+        };
+        db.Vehicles.AddRange(truck8T, truckMaint);
 
         var openHeavyShipment = new Shipment
         {
             ShipmentCode = $"TL-P8E1-{Guid.NewGuid().ToString("N")[..4].ToUpper()}",
             ShipperId = shipper.Id,
-            CargoName = "Hàng nặng",
-            CargoType = "Vật liệu xây dựng & Sắt thép",
+            CargoName = "Hàng 8 tấn",
+            CargoType = "Vật liệu xây dựng",
             WeightTons = 8.0m,
             PickupProvince = "Đà Nẵng",
             PickupAddress = "Hòa Vang",
@@ -222,13 +187,12 @@ public class Phase8BookingConcurrencyTests
             Status = ShipmentStatus.Open,
             Requirement = new ShipmentRequirement { RequiredVehicleTypeId = 1, MinPayloadTons = 8.0m }
         };
-
         var cancelledShipment = new Shipment
         {
             ShipmentCode = $"TL-P8E2-{Guid.NewGuid().ToString("N")[..4].ToUpper()}",
             ShipperId = shipper.Id,
             CargoName = "Hàng đã hủy",
-            CargoType = "Hàng tiêu dùng & FMCG",
+            CargoType = "FMCG",
             WeightTons = 1.0m,
             PickupProvince = "Đà Nẵng",
             PickupAddress = "Hải Châu",
@@ -240,27 +204,22 @@ public class Phase8BookingConcurrencyTests
             Status = ShipmentStatus.Cancelled,
             Requirement = new ShipmentRequirement { RequiredVehicleTypeId = 1, MinPayloadTons = 1.0m }
         };
-
         db.Shipments.AddRange(openHeavyShipment, cancelledShipment);
         await db.SaveChangesAsync();
 
-        // 1. Tài xế chưa xác minh bị từ chối
-        var r1 = await bookingService.AcceptShipmentAsync(openHeavyShipment.Id, smallVehicle.Id, driver.UserId);
+        // 1. Tài xế hạng B2 bị chặn lái xe 8 tấn
+        var r1 = await dispatchService.AssignShipmentAsync(openHeavyShipment.Id, truck8T.Id, drvB2.Id, null, dispatcherUser.Id, null);
         Assert.False(r1.Succeeded);
-        Assert.Contains("chưa được Quản trị viên xác minh", r1.Message);
+        Assert.Contains("GPLX hạng C trở lên", r1.Message);
 
-        // Duyệt tài xế
-        driver.VerificationStatus = AccountVerificationStatus.Verified;
-        await db.SaveChangesAsync();
-
-        // 2. Xe 2 tấn không phù hợp chuyến yêu cầu 8 tấn
-        var r2 = await bookingService.AcceptShipmentAsync(openHeavyShipment.Id, smallVehicle.Id, driver.UserId);
+        // 2. Xe đang bảo trì bị chặn điều xe
+        var r2 = await dispatchService.AssignShipmentAsync(openHeavyShipment.Id, truckMaint.Id, drvC.Id, null, dispatcherUser.Id, null);
         Assert.False(r2.Succeeded);
-        Assert.Contains("không phù hợp", r2.Message);
+        Assert.Contains("bảo dưỡng", r2.Message);
 
-        // 3. Chuyến đã bị hủy
-        var r3 = await bookingService.AcceptShipmentAsync(cancelledShipment.Id, smallVehicle.Id, driver.UserId);
+        // 3. Đơn đã hủy bị chặn
+        var r3 = await dispatchService.AssignShipmentAsync(cancelledShipment.Id, truck8T.Id, drvC.Id, null, dispatcherUser.Id, null);
         Assert.False(r3.Succeeded);
-        Assert.Contains("đã bị hủy", r3.Message);
+        Assert.Contains("đã được điều phối hoặc đã đóng", r3.Message);
     }
 }

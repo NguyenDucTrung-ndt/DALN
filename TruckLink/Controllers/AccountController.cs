@@ -99,13 +99,9 @@ public class AccountController : Controller
             return await RedirectToDashboardByCurrentUserAsync();
         }
 
-        var normalizedRole = string.Equals(role, AppRoles.Shipper, StringComparison.OrdinalIgnoreCase)
-            ? AppRoles.Shipper
-            : AppRoles.Driver;
-
         return View(new RegisterUiViewModel
         {
-            SelectedRole = normalizedRole
+            SelectedRole = AppRoles.Shipper
         });
     }
 
@@ -119,10 +115,11 @@ public class AccountController : Controller
             return View(model);
         }
 
-        // Bảo vệ tuyệt đối: chỉ cho phép đăng ký Driver hoặc Shipper.
-        if (model.SelectedRole != AppRoles.Driver && model.SelectedRole != AppRoles.Shipper)
+        // Bảo vệ tuyệt đối mô hình Công ty vận tải (Model A): chỉ cho phép Khách hàng (Shipper) tự đăng ký.
+        if (model.SelectedRole != AppRoles.Shipper)
         {
-            ModelState.AddModelError(nameof(model.SelectedRole), "Loại tài khoản không hợp lệ.");
+            ModelState.AddModelError(nameof(model.SelectedRole),
+                "Cổng đăng ký công khai chỉ dành cho Khách hàng (Chủ hàng). Tài xế nhân viên công ty được cấp tài khoản bởi Quản trị viên/Điều phối.");
             return View(model);
         }
 
@@ -238,7 +235,8 @@ public class AccountController : Controller
 
     private async Task<IActionResult> RedirectToDashboardByUserAsync(ApplicationUser user)
     {
-        if (await _userManager.IsInRoleAsync(user, AppRoles.Admin))
+        if (await _userManager.IsInRoleAsync(user, AppRoles.Admin) ||
+            await _userManager.IsInRoleAsync(user, AppRoles.Dispatcher))
         {
             return RedirectToAction("Index", "Dashboard", new { area = AppRoles.Admin });
         }

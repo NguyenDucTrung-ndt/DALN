@@ -592,9 +592,10 @@
     color: var(--ptl-text);
 }
 
-.ptl-body .form-select {
-    -webkit-appearance: none;
-    appearance: none;
+.ptl-body select.form-select {
+    -webkit-appearance: none !important;
+    -moz-appearance: none !important;
+    appearance: none !important;
     white-space: nowrap;
 }
 
