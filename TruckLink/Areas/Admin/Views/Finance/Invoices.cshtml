@@ -103,7 +103,7 @@
                         </div>
                         <div class="modal-body d-grid gap-2 small">
                             <div>Còn lại: <strong>@remaining.ToString("N0") VNĐ</strong></div>
-                            <input name="paymentAmount" type="number" step="50000" min="1000" max="@((long)remaining)" value="@((long)remaining)" class="form-control form-control-sm" required />
+                            <input name="paymentAmount" type="number" step="1" min="1" max="@((long)remaining)" value="@((long)remaining)" class="form-control form-control-sm" required />
                             <input name="note" class="form-control form-control-sm" placeholder="Mã UNC / Ghi chú..." />
                         </div>
                         <div class="modal-footer">

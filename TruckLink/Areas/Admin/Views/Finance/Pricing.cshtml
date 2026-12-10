@@ -38,7 +38,7 @@
                         </td>
                         <td>@r.MinPayloadTons.ToString("0.#") - @r.MaxPayloadTons.ToString("0.#") T</td>
                         <td style="width: 150px;">
-                            <input form="@formId" name="baseFare" type="number" step="50000" min="0" value="@((long)r.BaseFare)" class="form-control form-control-sm" />
+                            <input form="@formId" name="baseFare" type="number" step="1000" min="0" value="@((long)r.BaseFare)" class="form-control form-control-sm" />
                         </td>
                         <td style="width: 140px;">
                             <input form="@formId" name="pricePerKm" type="number" step="1000" min="0" value="@((long)r.PricePerKm)" class="form-control form-control-sm" />

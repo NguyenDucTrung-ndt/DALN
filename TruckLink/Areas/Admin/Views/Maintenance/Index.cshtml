@@ -231,7 +231,7 @@
                             <div class="modal-body">
                                 <div class="mb-3">
                                     <label class="form-label small fw-medium">Chi phí thực tế (VNĐ)</label>
-                                    <input name="finalCost" type="number" step="50000" min="0" value="@((long)t.Cost)" class="form-control tl-form-control" />
+                                    <input name="finalCost" type="number" step="1000" min="0" value="@((long)t.Cost)" class="form-control tl-form-control" />
                                 </div>
                                 @if (t.MaintenanceType.Contains("Đăng kiểm", StringComparison.OrdinalIgnoreCase))
                                 {
@@ -278,7 +278,7 @@
                     </div>
                     <div class="col-md-6">
                         <label class="form-label small fw-medium" for="maintCost">Dự toán chi phí (VNĐ)</label>
-                        <input id="maintCost" name="cost" type="number" step="50000" min="0" value="3000000" class="form-control tl-form-control" />
+                        <input id="maintCost" name="cost" type="number" step="1000" min="0" value="3000000" class="form-control tl-form-control" />
                     </div>
                     <div class="col-md-6">
                         <label class="form-label small fw-medium" for="maintStart">Ngày bắt đầu</label>
