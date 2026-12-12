@@ -9,7 +9,7 @@
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
         <div>
             <h1 class="h5 fw-bold text-dark mb-0">Hóa đơn vận chuyển &amp; Thanh toán</h1>
-            <div class="small text-secondary">Tổng hợp công nợ các chuyến hàng đã hoàn thành với công ty TruckLink.</div>
+            <div class="small text-secondary">Khách hàng chỉ thanh toán cước vận chuyển (phí cầu đường BOT do công ty TruckLink chi trả; tự động giảm trừ nếu đơn giao sớm ≥ 1 giờ).</div>
         </div>
         <a class="btn btn-sm btn-tl-outline" asp-area="Shipper" asp-controller="Shipments" asp-action="Index">Đơn vận chuyển</a>
     </div>
@@ -70,7 +70,13 @@
                                 <a class="fw-semibold text-decoration-none" asp-controller="Shipments" asp-action="Details" asp-route-id="@i.ShipmentId">@i.Shipment.ShipmentCode</a>
                             </td>
                             <td>@i.Shipment.PickupProvince → @i.Shipment.DeliveryProvince</td>
-                            <td class="text-end fw-semibold">@i.Amount.ToString("N0") đ</td>
+                            <td class="text-end">
+                                <div class="fw-semibold">@i.Amount.ToString("N0") đ</div>
+                                @if (i.EarlyDiscountAmount > 0)
+                                {
+                                    <div class="text-success" style="font-size:0.74rem;">Cước @(i.BaseFreightAmount.ToString("N0")) - Giảm sớm @(i.EarlyDiscountAmount.ToString("N0"))</div>
+                                }
+                            </td>
                             <td class="text-end text-success">@i.PaidAmount.ToString("N0") đ</td>
                             <td>@i.DueDate.ToLocalTime().ToString("dd/MM/yyyy")</td>
                             <td><span class="ptl-pill @pill">@label</span></td>

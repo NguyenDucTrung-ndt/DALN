@@ -20,6 +20,8 @@ public class PortalSidebarViewModel
     public int OpenMarketplaceCount { get; set; }
     public int VerifiedVehiclesCount { get; set; }
     public int TotalVehiclesCount { get; set; }
+    public decimal DriverWalletBalance { get; set; }
+    public int DriverPendingTollCount { get; set; }
 
     // Shipper counts
     public int ShipperTotalShipments { get; set; }

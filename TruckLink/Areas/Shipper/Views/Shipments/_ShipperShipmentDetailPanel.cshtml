@@ -143,8 +143,14 @@
                     <strong class="text-dark">@Model.WeightTons.ToString("0.##") tấn</strong>
                 </div>
                 <div class="ptl-spec-row">
-                    <span class="text-secondary">Giá cước đề xuất</span>
-                    <strong class="text-primary">@Model.OfferedPrice.ToString("N0") VNĐ</strong>
+                    <span class="text-secondary">Giá cước giao hàng</span>
+                    <strong class="text-primary">
+                        @((Model.FinalPrice ?? Model.OfferedPrice).ToString("N0")) VNĐ
+                        @if (Model.SlaStatus == DeliverySlaStatus.Early && Model.EarlyInvoiceDiscount > 0)
+                        {
+                            <span class="d-block small fw-normal text-success">Giảm giao sớm @Model.EarlyBonusPercent.ToString("0.#")%: -@Model.EarlyInvoiceDiscount.ToString("N0") đ</span>
+                        }
+                    </strong>
                 </div>
                 <div class="ptl-spec-row">
                     <span class="text-secondary">Loại xe yêu cầu</span>

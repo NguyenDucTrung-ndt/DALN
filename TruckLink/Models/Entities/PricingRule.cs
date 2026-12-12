@@ -14,6 +14,10 @@ public class PricingRule
     public decimal BaseFare { get; set; }
     public decimal PricePerKm { get; set; }
     public decimal ColdChainSurchargePercent { get; set; }
+    public decimal EarlyBonusPercentPerHour { get; set; } = 1.00m;
+    public decimal EarlyBonusMaxPercent { get; set; } = 15.00m;
+    public int LateReviewThresholdHours { get; set; } = 3;
+    public decimal LatePenaltyPerHour { get; set; } = 30_000m;
     public bool IsActive { get; set; } = true;
     public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
 

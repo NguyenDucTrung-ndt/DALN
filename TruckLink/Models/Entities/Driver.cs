@@ -26,6 +26,8 @@ public class Driver
     public DateOnly? HireDate { get; set; }
     public decimal BaseSalary { get; set; } = 9_000_000m;
     public decimal TripAllowanceRate { get; set; } = 350_000m;
+    public decimal WalletBalance { get; set; }
+    public byte[] RowVersion { get; set; } = Array.Empty<byte>();
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public DateTime? UpdatedAt { get; set; }
 
@@ -36,4 +38,5 @@ public class Driver
     public ICollection<Booking> Bookings { get; set; } = new List<Booking>();
     public ICollection<Shipment> AssignedShipments { get; set; } = new List<Shipment>();
     public ICollection<DriverSettlement> Settlements { get; set; } = new List<DriverSettlement>();
+    public ICollection<DriverWalletTransaction> WalletTransactions { get; set; } = new List<DriverWalletTransaction>();
 }

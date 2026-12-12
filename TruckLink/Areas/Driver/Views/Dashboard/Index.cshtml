@@ -21,6 +21,9 @@
             </div>
         </div>
         <div class="d-flex flex-wrap gap-2">
+            <a class="btn btn-sm btn-outline-success fw-semibold" asp-area="Driver" asp-controller="Wallet" asp-action="Index">
+                Ví tài xế: @Model.WalletBalance.ToString("N0") đ
+            </a>
             <a class="btn btn-sm btn-tl-outline" asp-area="Driver" asp-controller="Profile" asp-action="Index">Hồ sơ &amp; GPLX</a>
             <a class="btn btn-sm btn-tl-outline" asp-area="Driver" asp-controller="Vehicles" asp-action="Index">Xe được giao</a>
         </div>

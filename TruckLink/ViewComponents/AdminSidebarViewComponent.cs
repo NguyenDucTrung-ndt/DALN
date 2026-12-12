@@ -45,6 +45,12 @@ public class AdminSidebarViewComponent : ViewComponent
         var unpaidInvoices = await _dbContext.Invoices.AsNoTracking()
             .CountAsync(i => i.Status != PaymentStatus.Paid);
 
+        var pendingTolls = await _dbContext.TripExpenses.AsNoTracking()
+            .CountAsync(e => e.Category == ExpenseCategory.Toll && e.ApprovalStatus == ExpenseApprovalStatus.Pending);
+
+        var pendingSlaReviews = await _dbContext.Shipments.AsNoTracking()
+            .CountAsync(s => s.SlaStatus == DeliverySlaStatus.LateUnderReview);
+
         var vm = new AdminSidebarBadgesViewModel
         {
             CurrentController = currentController,
@@ -56,7 +62,9 @@ public class AdminSidebarViewComponent : ViewComponent
             OpenShipmentsCount = openShipments,
             OpenComplaintsCount = openComplaints,
             ExpiringAlertsCount = expiringVehicles + expiringDrivers + activeMaint,
-            UnpaidInvoicesCount = unpaidInvoices
+            UnpaidInvoicesCount = unpaidInvoices,
+            PendingTollApprovalsCount = pendingTolls,
+            PendingSlaReviewsCount = pendingSlaReviews
         };
 
         return View(vm);

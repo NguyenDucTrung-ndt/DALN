@@ -514,6 +514,8 @@ public static class FleetDemoSeeder
             InvoiceNumber = $"INV-{now:yyyyMM}-{sDone.Id:D4}",
             ShipmentId = sDone.Id,
             ShipperId = shipper.Id,
+            BaseFreightAmount = 1_450_000m,
+            EarlyDiscountAmount = 0m,
             Amount = 1_450_000m,
             PaidAmount = 1_450_000m,
             Status = PaymentStatus.Paid,

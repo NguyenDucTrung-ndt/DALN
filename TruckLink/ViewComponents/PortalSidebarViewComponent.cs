@@ -71,6 +71,12 @@ public class PortalSidebarViewComponent : ViewComponent
 
                 vm.TotalVehiclesCount = vehicles.Count;
                 vm.VerifiedVehiclesCount = vehicles.Count(v => v == VehicleVerificationStatus.Verified);
+                vm.DriverWalletBalance = driver.WalletBalance;
+                vm.DriverPendingTollCount = await _dbContext.TripExpenses
+                    .AsNoTracking()
+                    .CountAsync(e => e.Category == ExpenseCategory.Toll &&
+                                     e.ApprovalStatus == ExpenseApprovalStatus.Pending &&
+                                     (e.RecordedByUserId == userId || e.Shipment.AssignedDriverId == driver.Id));
             }
         }
         else if (string.Equals(role, AppRoles.Shipper, StringComparison.OrdinalIgnoreCase))

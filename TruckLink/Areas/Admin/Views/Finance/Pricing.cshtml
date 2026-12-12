@@ -9,8 +9,8 @@
 <div class="adm-card">
     <div class="d-flex justify-content-between align-items-center mb-3">
         <div>
-            <h2 class="adm-card-title mb-0">Cấu hình Bảng giá cước chuẩn Công ty</h2>
-            <div class="small text-secondary">Hệ thống sử dụng bảng giá này để tự động gợi ý cước vận chuyển khi Khách hàng chọn xe và định tuyến km trên bản đồ.</div>
+            <h2 class="adm-card-title mb-0">Cấu hình Bảng giá cước &amp; Chính sách Thưởng/Phạt SLA</h2>
+            <div class="small text-secondary">Hệ thống tự động báo giá khi Khách hàng tạo đơn và áp dụng thưởng giao sớm (% cước) / phạt giao quá hạn theo cấu hình từng phân khúc xe.</div>
         </div>
     </div>
 
@@ -19,10 +19,14 @@
             <thead class="table-light">
                 <tr>
                     <th>Nhóm xe / Định mức</th>
-                    <th>Tải trọng (Tấn)</th>
-                    <th>Phí mở cửa (VNĐ)</th>
-                    <th>Đơn giá / km (VNĐ)</th>
+                    <th>Tải trọng</th>
+                    <th>Phí mở cửa</th>
+                    <th>Đơn giá / km</th>
                     <th>Phụ thu lạnh (%)</th>
+                    <th>Thưởng sớm (%/h)</th>
+                    <th>Trần thưởng (%)</th>
+                    <th>Xem xét trễ (h)</th>
+                    <th>Phạt quá ngưỡng (đ/h)</th>
                     <th>Hiệu lực</th>
                     <th class="text-end">Lưu</th>
                 </tr>
@@ -36,15 +40,27 @@
                             <div class="fw-semibold text-dark">@r.Name</div>
                             <div class="text-secondary">@r.VehicleType.Name @(r.BodyType != null ? $"• {r.BodyType.Name}" : "")</div>
                         </td>
-                        <td>@r.MinPayloadTons.ToString("0.#") - @r.MaxPayloadTons.ToString("0.#") T</td>
-                        <td style="width: 150px;">
+                        <td class="text-nowrap">@r.MinPayloadTons.ToString("0.#") - @r.MaxPayloadTons.ToString("0.#") T</td>
+                        <td style="width: 130px;">
                             <input form="@formId" name="baseFare" type="number" step="1000" min="0" value="@((long)r.BaseFare)" class="form-control form-control-sm" />
                         </td>
-                        <td style="width: 140px;">
+                        <td style="width: 115px;">
                             <input form="@formId" name="pricePerKm" type="number" step="1000" min="0" value="@((long)r.PricePerKm)" class="form-control form-control-sm" />
                         </td>
-                        <td style="width: 110px;">
+                        <td style="width: 85px;">
                             <input form="@formId" name="coldChainSurchargePercent" type="number" step="1" min="0" max="100" value="@r.ColdChainSurchargePercent" class="form-control form-control-sm" />
+                        </td>
+                        <td style="width: 85px;">
+                            <input form="@formId" name="earlyBonusPercentPerHour" type="number" step="0.5" min="0" max="20" value="@r.EarlyBonusPercentPerHour" class="form-control form-control-sm" />
+                        </td>
+                        <td style="width: 85px;">
+                            <input form="@formId" name="earlyBonusMaxPercent" type="number" step="1" min="0" max="50" value="@r.EarlyBonusMaxPercent" class="form-control form-control-sm" />
+                        </td>
+                        <td style="width: 80px;">
+                            <input form="@formId" name="lateReviewThresholdHours" type="number" step="1" min="0" max="48" value="@r.LateReviewThresholdHours" class="form-control form-control-sm" />
+                        </td>
+                        <td style="width: 120px;">
+                            <input form="@formId" name="latePenaltyPerHour" type="number" step="1000" min="0" value="@((long)r.LatePenaltyPerHour)" class="form-control form-control-sm" />
                         </td>
                         <td>
                             <select form="@formId" name="isActive" class="form-select form-select-sm" style="width: 125px;">

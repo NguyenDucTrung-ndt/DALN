@@ -75,6 +75,8 @@ public class ShipmentsController : Controller
             .Include(s => s.Requirement!).ThenInclude(r => r.RequiredBodyType)
             .Include(s => s.StatusHistories.OrderByDescending(h => h.ChangedAt)).ThenInclude(h => h.ChangedByUser)
             .Include(s => s.Complaints)
+            .Include(s => s.Expenses)
+            .Include(s => s.Invoice)
             .FirstOrDefaultAsync(s => s.Id == id);
 
         if (shipment == null)

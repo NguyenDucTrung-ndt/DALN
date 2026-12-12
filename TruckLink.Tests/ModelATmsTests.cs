@@ -299,8 +299,8 @@ public class ModelATmsTests
                 DeliveryProvince = "Cần Thơ",
                 DeliveryAddress = "Trà Nóc",
                 EstimatedDistanceKm = 170m,
-                PickupTime = DateTime.UtcNow.AddHours(1),
-                ExpectedDeliveryTime = DateTime.UtcNow.AddHours(6),
+                PickupTime = DateTime.Now.AddHours(-2),
+                ExpectedDeliveryTime = DateTime.Now.AddMinutes(30),
                 OfferedPrice = 5_000_000m,
                 Status = ShipmentStatus.Open,
                 Requirement = new ShipmentRequirement { RequiredVehicleTypeId = 1, MinPayloadTons = 4m }

@@ -70,7 +70,13 @@
                         <td class="fw-bold">@inv.InvoiceNumber</td>
                         <td>@(inv.Shipper.CompanyName ?? inv.Shipper.User.FullName)</td>
                         <td><a class="text-decoration-none fw-semibold" asp-controller="Shipments" asp-action="Details" asp-route-id="@inv.ShipmentId">@inv.Shipment.ShipmentCode</a></td>
-                        <td class="text-end fw-semibold">@inv.Amount.ToString("N0") đ</td>
+                        <td class="text-end">
+                            <div class="fw-semibold">@inv.Amount.ToString("N0") đ</div>
+                            @if (inv.EarlyDiscountAmount > 0)
+                            {
+                                <div class="text-primary" style="font-size:0.75rem;">Cước @(inv.BaseFreightAmount.ToString("N0")) - Giảm sớm @(inv.EarlyDiscountAmount.ToString("N0"))</div>
+                            }
+                        </td>
                         <td class="text-end text-success">@inv.PaidAmount.ToString("N0") đ</td>
                         <td>@inv.DueDate.ToLocalTime().ToString("dd/MM/yyyy")</td>
                         <td><span class="adm-pill @pill">@label</span></td>

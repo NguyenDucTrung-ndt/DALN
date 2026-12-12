@@ -49,6 +49,8 @@
                         <th class="text-end">Cự ly (km)</th>
                         <th class="text-end">Lương CB</th>
                         <th class="text-end">Phụ cấp chuyến</th>
+                        <th class="text-end">Thưởng sớm (+)</th>
+                        <th class="text-end">Phạt trễ (-)</th>
                         <th class="text-end">Tổng thực lĩnh</th>
                         <th>Trạng thái</th>
                         <th class="text-end">Thao tác</th>
@@ -67,6 +69,8 @@
                             <td class="text-end">@s.TotalDistanceKm.ToString("0.#")</td>
                             <td class="text-end">@s.BaseSalary.ToString("N0") đ</td>
                             <td class="text-end">@s.TripAllowanceTotal.ToString("N0") đ</td>
+                            <td class="text-end text-success">@(s.Bonus > 0 ? $"+{s.Bonus:N0} đ" : "0 đ")</td>
+                            <td class="text-end text-danger">@(s.Deduction > 0 ? $"-{s.Deduction:N0} đ" : "0 đ")</td>
                             <td class="text-end fw-bold text-primary">@s.TotalPayable.ToString("N0") đ</td>
                             <td>
                                 <span class="adm-pill @(s.Status == SettlementStatus.Paid ? "adm-pill-green" : "adm-pill-amber")">

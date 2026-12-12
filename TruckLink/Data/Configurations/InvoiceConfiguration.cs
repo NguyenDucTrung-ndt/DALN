@@ -17,6 +17,8 @@ public class InvoiceConfiguration : IEntityTypeConfiguration<Invoice>
         builder.HasIndex(i => i.ShipmentId).IsUnique();
 
         builder.Property(i => i.InvoiceNumber).IsRequired().HasMaxLength(40);
+        builder.Property(i => i.BaseFreightAmount).HasPrecision(14, 2);
+        builder.Property(i => i.EarlyDiscountAmount).HasPrecision(14, 2);
         builder.Property(i => i.Amount).HasPrecision(14, 2);
         builder.Property(i => i.PaidAmount).HasPrecision(14, 2);
         builder.Property(i => i.Note).HasMaxLength(500);

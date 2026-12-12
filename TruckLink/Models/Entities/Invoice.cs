@@ -11,6 +11,8 @@ public class Invoice
     public string InvoiceNumber { get; set; } = string.Empty;
     public int ShipmentId { get; set; }
     public int ShipperId { get; set; }
+    public decimal BaseFreightAmount { get; set; }
+    public decimal EarlyDiscountAmount { get; set; }
     public decimal Amount { get; set; }
     public decimal PaidAmount { get; set; }
     public PaymentStatus Status { get; set; } = PaymentStatus.Unpaid;

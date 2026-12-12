@@ -13,6 +13,7 @@ public class DriverConfiguration : IEntityTypeConfiguration<Driver>
             t.HasCheckConstraint("CK_Drivers_YearsOfExperience", "[YearsOfExperience] IS NULL OR [YearsOfExperience] >= 0");
             t.HasCheckConstraint("CK_Drivers_AverageRating", "[AverageRating] >= 0 AND [AverageRating] <= 5");
             t.HasCheckConstraint("CK_Drivers_CompletedTripsCount", "[CompletedTripsCount] >= 0");
+            t.HasCheckConstraint("CK_Drivers_WalletBalance", "[WalletBalance] >= 0");
         });
 
         builder.HasIndex(d => d.UserId).IsUnique();
@@ -32,6 +33,8 @@ public class DriverConfiguration : IEntityTypeConfiguration<Driver>
         builder.Property(d => d.BaseDepot).HasMaxLength(100);
         builder.Property(d => d.BaseSalary).HasPrecision(14, 2);
         builder.Property(d => d.TripAllowanceRate).HasPrecision(14, 2);
+        builder.Property(d => d.WalletBalance).HasPrecision(14, 2);
+        builder.Property(d => d.RowVersion).IsRowVersion();
         builder.Property(d => d.CreatedAt).HasDefaultValueSql("SYSUTCDATETIME()");
 
         builder.HasOne(d => d.User)

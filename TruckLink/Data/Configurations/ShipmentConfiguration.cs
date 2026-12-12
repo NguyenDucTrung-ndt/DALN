@@ -52,6 +52,12 @@ public class ShipmentConfiguration : IEntityTypeConfiguration<Shipment>
         builder.Property(s => s.OfferedPrice).HasPrecision(14, 2);
         builder.Property(s => s.QuotedPrice).HasPrecision(14, 2);
         builder.Property(s => s.FinalPrice).HasPrecision(14, 2);
+        builder.Property(s => s.EarlyBonusPercent).HasPrecision(5, 2);
+        builder.Property(s => s.EarlyDeliveryBonus).HasPrecision(14, 2);
+        builder.Property(s => s.EarlyInvoiceDiscount).HasPrecision(14, 2);
+        builder.Property(s => s.LateDeliveryPenalty).HasPrecision(14, 2);
+        builder.Property(s => s.PenaltyWaiveReason).HasMaxLength(500);
+        builder.Property(s => s.PenaltyReviewedByUserId).HasMaxLength(450);
         builder.Property(s => s.Notes).HasMaxLength(1000);
         builder.Property(s => s.CancellationReason).HasMaxLength(500);
         builder.Property(s => s.CancelledByUserId).HasMaxLength(450);
@@ -76,6 +82,11 @@ public class ShipmentConfiguration : IEntityTypeConfiguration<Shipment>
         builder.HasOne(s => s.CancelledByUser)
             .WithMany()
             .HasForeignKey(s => s.CancelledByUserId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        builder.HasOne(s => s.PenaltyReviewedByUser)
+            .WithMany()
+            .HasForeignKey(s => s.PenaltyReviewedByUserId)
             .OnDelete(DeleteBehavior.Restrict);
     }
 }

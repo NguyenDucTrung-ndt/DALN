@@ -18,15 +18,26 @@ public class FinanceController : Controller
     private readonly ApplicationDbContext _dbContext;
     private readonly IAuditLogService _auditLogService;
     private readonly INotificationService _notificationService;
+    private readonly IDriverWalletService _walletService;
 
     public FinanceController(
         ApplicationDbContext dbContext,
         IAuditLogService auditLogService,
-        INotificationService notificationService)
+        INotificationService notificationService,
+        IDriverWalletService walletService)
     {
         _dbContext = dbContext;
         _auditLogService = auditLogService;
         _notificationService = notificationService;
+        _walletService = walletService;
+    }
+
+    private async Task PopulateTabBadgesAsync()
+    {
+        ViewBag.PendingTollCount = await _dbContext.TripExpenses.AsNoTracking()
+            .CountAsync(e => e.Category == ExpenseCategory.Toll && e.ApprovalStatus == ExpenseApprovalStatus.Pending);
+        ViewBag.PendingSlaCount = await _dbContext.Shipments.AsNoTracking()
+            .CountAsync(s => s.SlaStatus == DeliverySlaStatus.LateUnderReview);
     }
 
     [HttpGet]
@@ -44,6 +55,7 @@ public class FinanceController : Controller
             .Include(s => s.AssignedDriver!).ThenInclude(d => d.User)
             .Include(s => s.AssignedVehicle)
             .Include(s => s.Expenses)
+            .Include(s => s.Invoice)
             .Where(s => s.Status != ShipmentStatus.Cancelled &&
                         s.CreatedAt >= periodStart &&
                         s.CreatedAt < periodEnd)
@@ -53,8 +65,8 @@ public class FinanceController : Controller
         var tripRows = shipments.Select(s => new AdminTripFinanceRow
         {
             Shipment = s,
-            Revenue = s.FinalPrice ?? s.OfferedPrice,
-            Expenses = s.Expenses.Sum(e => e.Amount)
+            Revenue = s.Invoice?.Amount ?? Math.Max(0m, (s.FinalPrice ?? s.OfferedPrice) - (s.SlaStatus == DeliverySlaStatus.Early ? s.EarlyInvoiceDiscount : 0m)),
+            Expenses = s.Expenses.Where(e => e.ApprovalStatus == ExpenseApprovalStatus.Approved).Sum(e => e.Amount)
         }).ToList();
 
         var totalRevenue = tripRows.Sum(r => r.Revenue);
@@ -68,6 +80,8 @@ public class FinanceController : Controller
             .AsNoTracking()
             .Where(i => i.Status != PaymentStatus.Paid)
             .SumAsync(i => (decimal?)(i.Amount - i.PaidAmount)) ?? 0m;
+
+        await PopulateTabBadgesAsync();
 
         return View(new AdminFinanceOverviewViewModel
         {
@@ -140,6 +154,8 @@ public class FinanceController : Controller
 
         var totalBilled = await _dbContext.Invoices.AsNoTracking().SumAsync(i => (decimal?)i.Amount) ?? 0m;
         var totalCollected = await _dbContext.Invoices.AsNoTracking().SumAsync(i => (decimal?)i.PaidAmount) ?? 0m;
+
+        await PopulateTabBadgesAsync();
 
         return View(new AdminInvoicesViewModel
         {
@@ -219,6 +235,8 @@ public class FinanceController : Controller
             .OrderBy(s => s.Driver.EmployeeCode ?? "ZZZ")
             .ToListAsync();
 
+        await PopulateTabBadgesAsync();
+
         return View(new AdminSettlementsViewModel
         {
             Year = targetYear,
@@ -254,7 +272,13 @@ public class FinanceController : Controller
                         s.CompletedAt.HasValue &&
                         s.CompletedAt.Value >= periodStart &&
                         s.CompletedAt.Value < periodEnd)
-            .Select(s => new { DriverId = s.AssignedDriverId!.Value, Distance = s.EstimatedDistanceKm ?? 0m })
+            .Select(s => new
+            {
+                DriverId = s.AssignedDriverId!.Value,
+                Distance = s.EstimatedDistanceKm ?? 0m,
+                EarlyBonus = s.SlaStatus == DeliverySlaStatus.Early ? s.EarlyDeliveryBonus : 0m,
+                LatePenalty = s.SlaStatus == DeliverySlaStatus.LatePenalized && !s.PenaltyWaived ? s.LateDeliveryPenalty : 0m
+            })
             .ToListAsync();
 
         var existingMap = await _dbContext.DriverSettlements
@@ -267,6 +291,9 @@ public class FinanceController : Controller
             var tripsCount = driverTrips.Count;
             var totalKm = driverTrips.Sum(x => x.Distance);
             var allowance = tripsCount * d.TripAllowanceRate;
+            var bonus = driverTrips.Sum(x => x.EarlyBonus);
+            var deduction = driverTrips.Sum(x => x.LatePenalty);
+            var totalPayable = Math.Max(0m, d.BaseSalary + allowance + bonus - deduction);
 
             if (existingMap.TryGetValue(d.Id, out var existing))
             {
@@ -276,7 +303,9 @@ public class FinanceController : Controller
                     existing.TotalDistanceKm = totalKm;
                     existing.BaseSalary = d.BaseSalary;
                     existing.TripAllowanceTotal = allowance;
-                    existing.TotalPayable = d.BaseSalary + allowance + existing.Bonus - existing.Deduction;
+                    existing.Bonus = bonus;
+                    existing.Deduction = deduction;
+                    existing.TotalPayable = totalPayable;
                 }
             }
             else
@@ -290,9 +319,9 @@ public class FinanceController : Controller
                     TotalDistanceKm = totalKm,
                     BaseSalary = d.BaseSalary,
                     TripAllowanceTotal = allowance,
-                    Bonus = 0m,
-                    Deduction = 0m,
-                    TotalPayable = d.BaseSalary + allowance,
+                    Bonus = bonus,
+                    Deduction = deduction,
+                    TotalPayable = totalPayable,
                     Status = SettlementStatus.Draft,
                     CreatedAt = DateTime.UtcNow
                 });
@@ -359,6 +388,8 @@ public class FinanceController : Controller
             .ThenBy(r => r.MinPayloadTons)
             .ToListAsync();
 
+        await PopulateTabBadgesAsync();
+
         return View(new AdminPricingViewModel { Rules = rules });
     }
 
@@ -369,6 +400,10 @@ public class FinanceController : Controller
         decimal baseFare,
         decimal pricePerKm,
         decimal coldChainSurchargePercent,
+        decimal earlyBonusPercentPerHour,
+        decimal earlyBonusMaxPercent,
+        int lateReviewThresholdHours,
+        decimal latePenaltyPerHour,
         bool isActive)
     {
         var rule = await _dbContext.PricingRules.FirstOrDefaultAsync(r => r.Id == id);
@@ -380,6 +415,10 @@ public class FinanceController : Controller
         rule.BaseFare = Math.Max(0m, baseFare);
         rule.PricePerKm = Math.Max(0m, pricePerKm);
         rule.ColdChainSurchargePercent = Math.Clamp(coldChainSurchargePercent, 0m, 100m);
+        rule.EarlyBonusPercentPerHour = Math.Clamp(earlyBonusPercentPerHour, 0m, 20m);
+        rule.EarlyBonusMaxPercent = Math.Clamp(earlyBonusMaxPercent, 0m, 50m);
+        rule.LateReviewThresholdHours = Math.Clamp(lateReviewThresholdHours, 0, 48);
+        rule.LatePenaltyPerHour = Math.Max(0m, latePenaltyPerHour);
         rule.IsActive = isActive;
         rule.UpdatedAt = DateTime.UtcNow;
 
@@ -388,10 +427,142 @@ public class FinanceController : Controller
         var adminUserId = User.FindFirstValue(ClaimTypes.NameIdentifier)!;
         await _auditLogService.LogAsync(
             adminUserId, "UpdatePricingRule", nameof(PricingRule), rule.Id.ToString(),
-            null, $"{rule.BaseFare:N0} + {rule.PricePerKm:N0}/km", $"Cập nhật bảng giá {rule.Name}",
+            null, $"{rule.BaseFare:N0} + {rule.PricePerKm:N0}/km | Early {rule.EarlyBonusPercentPerHour:0.#}%/h (max {rule.EarlyBonusMaxPercent:0.#}%) | Late >{rule.LateReviewThresholdHours}h: {rule.LatePenaltyPerHour:N0}/h",
+            $"Cập nhật bảng giá & chính sách SLA {rule.Name}",
             HttpContext.Connection.RemoteIpAddress?.ToString());
 
         TempData["SuccessMessage"] = $"Đã cập nhật bảng giá '{rule.Name}'.";
         return RedirectToAction(nameof(Pricing));
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> TollApprovals(ExpenseApprovalStatus? status = null)
+    {
+        var allTolls = await _dbContext.TripExpenses
+            .AsNoTracking()
+            .Include(e => e.Shipment).ThenInclude(s => s.AssignedDriver!).ThenInclude(d => d.User)
+            .Include(e => e.Shipment).ThenInclude(s => s.AssignedVehicle)
+            .Include(e => e.RecordedByUser)
+            .Include(e => e.ApprovedByUser)
+            .Where(e => e.Category == ExpenseCategory.Toll)
+            .OrderBy(e => e.ApprovalStatus != ExpenseApprovalStatus.Pending)
+            .ThenByDescending(e => e.CreatedAt)
+            .ToListAsync();
+
+        var filtered = status.HasValue
+            ? allTolls.Where(e => e.ApprovalStatus == status.Value).ToList()
+            : allTolls;
+
+        var driversWithBalance = await _dbContext.Drivers
+            .AsNoTracking()
+            .Include(d => d.User)
+            .Where(d => d.WalletBalance > 0)
+            .OrderByDescending(d => d.WalletBalance)
+            .ToListAsync();
+
+        var recentTx = await _dbContext.DriverWalletTransactions
+            .AsNoTracking()
+            .Include(t => t.Driver).ThenInclude(d => d.User)
+            .Include(t => t.Shipment)
+            .OrderByDescending(t => t.CreatedAt)
+            .Take(25)
+            .ToListAsync();
+
+        await PopulateTabBadgesAsync();
+
+        return View(new AdminTollApprovalsViewModel
+        {
+            StatusFilter = status,
+            PendingCount = allTolls.Count(e => e.ApprovalStatus == ExpenseApprovalStatus.Pending),
+            PendingAmount = allTolls.Where(e => e.ApprovalStatus == ExpenseApprovalStatus.Pending).Sum(e => e.Amount),
+            ApprovedTotalAmount = allTolls.Where(e => e.ApprovalStatus == ExpenseApprovalStatus.Approved).Sum(e => e.Amount),
+            TotalWalletLiability = driversWithBalance.Sum(d => d.WalletBalance),
+            TollExpenses = filtered,
+            DriversWithBalance = driversWithBalance,
+            RecentWalletTransactions = recentTx
+        });
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> ApproveToll(int id)
+    {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier)!;
+        var res = await _walletService.ApproveTollExpenseAsync(id, userId, HttpContext.Connection.RemoteIpAddress?.ToString());
+        TempData[res.Succeeded ? "SuccessMessage" : "ErrorMessage"] = res.Message;
+        return RedirectToAction(nameof(TollApprovals));
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> RejectToll(int id, string rejectionReason)
+    {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier)!;
+        var res = await _walletService.RejectTollExpenseAsync(id, userId, rejectionReason, HttpContext.Connection.RemoteIpAddress?.ToString());
+        TempData[res.Succeeded ? "SuccessMessage" : "ErrorMessage"] = res.Message;
+        return RedirectToAction(nameof(TollApprovals));
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> PayoutWallet(int driverId, decimal amount, string? note)
+    {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier)!;
+        var res = await _walletService.PayoutDriverWalletAsync(driverId, amount, userId, note, HttpContext.Connection.RemoteIpAddress?.ToString());
+        TempData[res.Succeeded ? "SuccessMessage" : "ErrorMessage"] = res.Message;
+        return RedirectToAction(nameof(TollApprovals));
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> SlaReviews(DeliverySlaStatus? status = null)
+    {
+        var allSlaShipments = await _dbContext.Shipments
+            .AsNoTracking()
+            .Include(s => s.Shipper).ThenInclude(sh => sh.User)
+            .Include(s => s.AssignedDriver!).ThenInclude(d => d.User)
+            .Include(s => s.AssignedVehicle)
+            .Include(s => s.PenaltyReviewedByUser)
+            .Where(s => s.SlaStatus != DeliverySlaStatus.None && s.SlaStatus != DeliverySlaStatus.OnTime)
+            .OrderBy(s => s.SlaStatus != DeliverySlaStatus.LateUnderReview)
+            .ThenByDescending(s => s.DeliveredAt ?? s.UpdatedAt ?? s.CreatedAt)
+            .ToListAsync();
+
+        var filtered = status.HasValue
+            ? allSlaShipments.Where(s => s.SlaStatus == status.Value).ToList()
+            : allSlaShipments;
+
+        await PopulateTabBadgesAsync();
+
+        return View(new AdminSlaReviewsViewModel
+        {
+            StatusFilter = status,
+            PendingReviewCount = allSlaShipments.Count(s => s.SlaStatus == DeliverySlaStatus.LateUnderReview),
+            PenalizedCount = allSlaShipments.Count(s => s.SlaStatus == DeliverySlaStatus.LatePenalized),
+            WaivedCount = allSlaShipments.Count(s => s.SlaStatus == DeliverySlaStatus.LateWaived),
+            EarlyCount = allSlaShipments.Count(s => s.SlaStatus == DeliverySlaStatus.Early),
+            TotalEarlyBonuses = allSlaShipments.Where(s => s.SlaStatus == DeliverySlaStatus.Early).Sum(s => s.EarlyDeliveryBonus),
+            TotalPenalties = allSlaShipments.Where(s => s.SlaStatus == DeliverySlaStatus.LatePenalized && !s.PenaltyWaived).Sum(s => s.LateDeliveryPenalty),
+            Shipments = filtered
+        });
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> WaivePenalty(int shipmentId, PenaltyWaiveReasonCategory category, string reason)
+    {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier)!;
+        var res = await _walletService.WaiveLatePenaltyAsync(shipmentId, category, reason, userId, HttpContext.Connection.RemoteIpAddress?.ToString());
+        TempData[res.Succeeded ? "SuccessMessage" : "ErrorMessage"] = res.Message;
+        return RedirectToAction(nameof(SlaReviews));
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> ConfirmPenalty(int shipmentId, decimal penaltyAmount, string? note)
+    {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier)!;
+        var res = await _walletService.ConfirmLatePenaltyAsync(shipmentId, penaltyAmount, userId, note, HttpContext.Connection.RemoteIpAddress?.ToString());
+        TempData[res.Succeeded ? "SuccessMessage" : "ErrorMessage"] = res.Message;
+        return RedirectToAction(nameof(SlaReviews));
     }
 }

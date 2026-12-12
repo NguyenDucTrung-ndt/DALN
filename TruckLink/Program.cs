@@ -58,6 +58,7 @@ builder.Services.AddScoped<IShipmentLifecycleService, ShipmentLifecycleService>(
 builder.Services.AddScoped<IAuditLogService, AuditLogService>();
 builder.Services.AddScoped<IPricingService, PricingService>();
 builder.Services.AddScoped<IDispatchService, DispatchService>();
+builder.Services.AddScoped<IDriverWalletService, DriverWalletService>();
 
 builder.Services.AddSignalR();
 builder.Services.AddHttpClient("ArcGisGeocode", client =>

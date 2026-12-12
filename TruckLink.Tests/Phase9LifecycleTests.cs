@@ -69,8 +69,8 @@ public class Phase9LifecycleTests
                 PickupAddress = "Gia Lâm",
                 DeliveryProvince = "Hải Phòng",
                 DeliveryAddress = "Lê Chân",
-                PickupTime = DateTime.UtcNow.AddDays(1),
-                ExpectedDeliveryTime = DateTime.UtcNow.AddDays(2),
+                PickupTime = DateTime.Now.AddHours(-2),
+                ExpectedDeliveryTime = DateTime.Now.AddMinutes(30),
                 OfferedPrice = 6000000m,
                 Status = ShipmentStatus.Open,
                 Requirement = new ShipmentRequirement { RequiredVehicleTypeId = 1, MinPayloadTons = 4.0m }
@@ -229,8 +229,8 @@ public class Phase9LifecycleTests
                 PickupAddress = "Quận 1",
                 DeliveryProvince = "Đồng Nai",
                 DeliveryAddress = "Biên Hòa",
-                PickupTime = DateTime.UtcNow.AddDays(1),
-                ExpectedDeliveryTime = DateTime.UtcNow.AddDays(2),
+                PickupTime = DateTime.Now.AddHours(-2),
+                ExpectedDeliveryTime = DateTime.Now.AddMinutes(30),
                 OfferedPrice = 3000000m,
                 Status = ShipmentStatus.Delivered,
                 Requirement = new ShipmentRequirement { RequiredVehicleTypeId = 1, MinPayloadTons = 2.0m }

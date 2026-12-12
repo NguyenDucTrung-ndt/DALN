@@ -19,7 +19,7 @@
 - **Tài khoản nội bộ & đăng ký công khai:** Cổng `/Account/Register` chỉ cho phép **Khách hàng (`Shipper`)** tự đăng ký. Tài khoản Tài xế nhân viên và Điều phối viên do Admin/Điều phối cấp và quản lý tại Backend.
 - **Điều phối tập trung (`/Admin/Dispatch`):** Điều phối viên gán xe công ty và tài xế cho từng đơn hàng. Backend kiểm tra chặt chẽ: tải trọng, kiểu thùng, kích thước/container, trạng thái `Ready` (chặn xe `Maintenance`), hạn đăng kiểm & hạn GPLX, hạng bằng lái phù hợp (`FC` cho đầu kéo/container, `C` trở lên cho xe ≥ 3.5 tấn, `B2` cho xe < 3.5 tấn), không trùng lịch chạy và chống gán trùng đồng thời bằng Transaction + `RowVersion` + Filtered Unique Index `UX_Bookings_Shipment_Active`.
 - **Bảo mật & Phân quyền:** Kiểm tra RBAC & quyền sở hữu dữ liệu tại Backend trên mọi Controller; thông tin liên hệ tài xế chỉ hiển thị cho Khách hàng sau khi đơn được điều xe thành công (`Assigned` trở đi).
-- **Vòng đời vận chuyển 9 trạng thái & Tài chính khép kín:** Theo dõi từ `Open` → `Assigned` → `GoingToPickup` → `PickedUp` → `InTransit` → `Delivered` → `Completed`, ghi nhận chi phí chuyến, tự động phát hành hóa đơn công nợ, tính lương/phụ cấp hàng tháng cho 50+ tài xế và hỗ trợ in **Phiếu Vận Đơn / Lệnh Điều Xe (A4)**.
+- **Vòng đời vận chuyển 9 trạng thái & Tài chính khép kín:** Theo dõi từ `Open` → `Assigned` → `GoingToPickup` → `PickedUp` → `InTransit` → `Delivered` → `Completed`, ghi nhận chi phí chuyến, duyệt hóa đơn cầu đường (BOT) vào **Ví tài xế** (phí cầu đường do công ty chịu), đánh giá **SLA thưởng giao trước hạn / phạt quá hạn** (có miễn trừ theo lý do riêng), tự động phát hành hóa đơn công nợ, tính lương/phụ cấp/thưởng/phạt hàng tháng cho 50+ tài xế và in **Phiếu Vận Đơn / Lệnh Điều Xe (A4)**.
 
 ---
 
@@ -46,6 +46,10 @@
    - **Bước 2 – Điều phối Tập trung, Lịch 7 ngày & Báo giá Tự động:** `PricingService` + `/Map/EstimatePrice` gợi ý giá cước tự động theo km OSRM và bảng giá `PricingRules`; Trung tâm Điều phối `/Admin/Dispatch` & Lịch đội xe `/Admin/Dispatch/Schedule` kiểm tra tải trọng, kiểu thùng, hạng GPLX `B2`/`C`/`FC`, hạn đăng kiểm và chống trùng lịch; cổng Driver chuyển sang nhận Lệnh điều xe + xác nhận nhận lệnh (`/Driver/Trips`).
    - **Bước 3 – Bảo trì Phương tiện & Cảnh báo Hết hạn Giấy tờ (`/Admin/Maintenance`):** Cảnh báo xe sắp hết đăng kiểm và tài xế sắp hết GPLX trong 30 ngày; đưa xe vào bảo dưỡng tự động khóa điều xe (`Maintenance`) và mở lại (`Ready`) khi hoàn tất; tài xế gửi báo hỏng từ `/Driver/Vehicles`.
    - **Bước 4 – Tài chính, Hóa đơn, Bảng lương 50 Tài xế & Phiếu Vận Đơn A4 (`/Admin/Finance`):** Theo dõi Doanh thu / Chi phí chuyến (`TripExpenses`) / Bảo trì / Lợi nhuận gộp từng chuyến; tự động phát hành Hóa đơn (`Invoices`) khi `Completed` + ghi nhận thu tiền (`Unpaid` → `PartiallyPaid` → `Paid`); tổng hợp Bảng lương hàng tháng cho toàn bộ tài xế (`DriverSettlements`); chỉnh sửa Bảng giá cước; Công nợ Khách hàng (`/Shipper/Invoices`) và trang in **Phiếu Vận Đơn / Lệnh Điều Xe A4** (`Waybill.cshtml`).
+   - **Bước 5 – Phụ phí Cầu đường vào Ví Tài xế & Thưởng/Phạt SLA Giao hàng (`/Admin/Finance/TollApprovals`, `/Admin/Finance/SlaReviews`, `/Driver/Wallet`):**
+     - **Phụ phí cầu đường (BOT):** Công ty chịu hoàn toàn (khách chỉ thanh toán cước giao hàng). Tài xế nộp ảnh hóa đơn cầu đường → Điều phối viên kiểm tra ảnh biên lai & duyệt → tự động cộng tiền vào **`Driver.WalletBalance`** + ghi sổ cái **`DriverWalletTransactions`** + hỗ trợ tất toán ví.
+     - **Thưởng giao trước hạn:** Giao sớm từ 1 giờ trở lên cộng **1%/giờ** (`EarlyBonusPercentPerHour`, cấu hình trên `PricingRules`) **vừa thưởng lương tài xế (`Bonus`) vừa giảm trừ trực tiếp trên hóa đơn khách**.
+     - **Phạt giao quá hạn & Miễn trừ phạt:** Quá hạn **≤ 3 giờ** tự động vào diện **Xem xét** (`LateUnderReview`, chưa phạt); quá hạn **> 3 giờ** tự động áp phạt **30.000 VNĐ/giờ** trừ lương tài xế (`Deduction`). Điều phối viên/Admin hỗ trợ **Miễn trừ phạt** với nhóm lý do riêng (*Hỏng xe, Kẹt xe, Bão lũ/Thiên tai, Kho khách chậm, Kiểm tra hành chính...*) kèm `AdminAuditLog`.
 
 ---
 
@@ -60,22 +64,22 @@ DALN/
 ├── Documentation/                              # Tài liệu phân tích, thiết kế, triển khai & kiểm thử (01..08)
 ├── TruckLink/
 │   ├── Areas/
-│   │   ├── Driver/                             # Dashboard, Profile, Vehicles (báo hỏng), Trips (lệnh điều xe, chi phí, in A4)
+│   │   ├── Driver/                             # Dashboard, Wallet (ví hoàn ứng BOT), Profile, Vehicles (báo hỏng), Trips (lệnh điều xe, chi phí, in A4)
 │   │   ├── Shipper/                            # Dashboard, Profile, Shipments (báo giá tự động, OSRM), Invoices, Reviews, Complaints
-│   │   └── Admin/                              # Dashboard, Dispatch & Schedule, Drivers, Vehicles, Maintenance, Finance, Shipments, Shippers, Complaints, VehicleCatalog, AuditLogs
+│   │   └── Admin/                              # Dashboard, Dispatch & Schedule, Drivers, Vehicles, Maintenance, Finance (P&L, Invoices, TollApprovals, SlaReviews, Settlements, Pricing), Shipments, Shippers, Complaints, VehicleCatalog, AuditLogs
 │   ├── Constants/                              # AppRoles (Admin, Dispatcher, Driver, Shipper), VietnamProvinces, CargoTypes
 │   ├── Controllers/                            # HomeController, AccountController, FilesController, NotificationsController, MapController
 │   ├── Data/                                   # ApplicationDbContext, Configurations, Migrations, SeedData, AdminBootstrapper, FleetDemoSeeder
-│   ├── Helpers/                                # ShipmentStatusHelper, MapHelper
+│   ├── Helpers/                                # ShipmentStatusHelper, MapHelper, DeliverySlaHelper
 │   ├── Hubs/                                   # TruckLinkHub (SignalR)
-│   ├── Models/                                 # 21 Entities & 16 Enums (PricingRule, VehicleMaintenance, TripExpense, Invoice, DriverSettlement...)
-│   ├── Services/                               # PricingService, DispatchService, VehicleMatching, Booking, ShipmentLifecycle, Notification, AuditLog, FileStorage
+│   ├── Models/                                 # 22 Entities & 20 Enums (DriverWalletTransaction, PricingRule, VehicleMaintenance, TripExpense, Invoice, DriverSettlement...)
+│   ├── Services/                               # PricingService, DispatchService, DriverWalletService, VehicleMatching, Booking, ShipmentLifecycle, Notification, AuditLog, FileStorage
 │   ├── ViewComponents/                         # AdminSidebarViewComponent, PortalSidebarViewComponent
 │   ├── ViewModels/
 │   ├── Views/                                  # Home, Account, Notifications, Shared (Waybill.cshtml A4, _PortalLayout, _ShipmentMapCard)
 │   ├── wwwroot/                                # css (site.css, admin-dashboard.css, portal-dashboard.css), js, lib
 │   └── Program.cs
-└── TruckLink.Tests/                            # 22 bài kiểm thử tích hợp E2E (Phase 4–11 + ModelATmsTests)
+└── TruckLink.Tests/                            # 26 bài kiểm thử tích hợp E2E (Phase 4–11 + ModelATmsTests + TollWalletAndSlaTests)
 ```
 
 ---
@@ -92,7 +96,7 @@ dotnet user-secrets set "AdminSeed:FullName" "Quản trị viên TruckLink" --pr
 # 2. Tạo/cập nhật cơ sở dữ liệu SQL Server (đã bao gồm Migration ConvertToCompanyFleetTms)
 dotnet ef database update --project TruckLink/TruckLink.csproj
 
-# 3. Chạy toàn bộ 22 bài kiểm thử tự động (sử dụng DB riêng TruckLinkDb_Test)
+# 3. Chạy toàn bộ 26 bài kiểm thử tự động (sử dụng DB riêng TruckLinkDb_Test)
 dotnet test TruckLink.sln
 
 # 4. Chạy website cục bộ (tự động seed 50 tài xế + 50 xe nếu bật FleetDemoSeed:Enabled trong appsettings.Development.json)

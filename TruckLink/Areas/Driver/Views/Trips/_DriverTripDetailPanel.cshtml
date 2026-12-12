@@ -114,6 +114,30 @@
             Chuyến hàng đã hoàn thành. Cảm ơn bạn đã vận chuyển an toàn!
         </div>
     }
+
+    @if (Model.SlaStatus != DeliverySlaStatus.None && Model.SlaStatus != DeliverySlaStatus.OnTime)
+    {
+        var (slaCls, slaLabel) = TruckLink.Helpers.DeliverySlaHelper.GetSlaBadge(Model.SlaStatus);
+        <div class="alert alert-light border small mt-2 mb-0 py-2">
+            <span class="badge @slaCls me-1">@slaLabel</span>
+            @if (Model.SlaStatus == DeliverySlaStatus.Early)
+            {
+                <span>Giao sớm <strong>@Model.EarlyHours giờ</strong>: thưởng lương <strong>+@Model.EarlyDeliveryBonus.ToString("N0") đ</strong> (@Model.EarlyBonusPercent.ToString("0.#")%).</span>
+            }
+            else if (Model.SlaStatus == DeliverySlaStatus.LateUnderReview)
+            {
+                <span>Quá hạn <strong>@(-Model.SlaDiffMinutes) phút</strong> (≤ 3 giờ): đang chờ Điều phối viên xem xét.</span>
+            }
+            else if (Model.SlaStatus == DeliverySlaStatus.LatePenalized)
+            {
+                <span class="text-danger">Quá hạn <strong>@(-Model.SlaDiffMinutes) phút</strong>: khấu trừ phạt <strong>-@Model.LateDeliveryPenalty.ToString("N0") đ</strong> vào kỳ lương.</span>
+            }
+            else if (Model.SlaStatus == DeliverySlaStatus.LateWaived)
+            {
+                <span class="text-success">Đã được miễn trừ phạt (@(Model.PenaltyWaiveCategory.HasValue ? TruckLink.Helpers.DeliverySlaHelper.GetWaiveCategoryLabel(Model.PenaltyWaiveCategory.Value) : "Bất khả kháng")): @Model.PenaltyWaiveReason</span>
+            }
+        </div>
+    }
 </div>
 
 <!-- 2. Thanh đối tác & phương tiện thực hiện -->
@@ -259,15 +283,30 @@
                             ExpenseCategory.Maintenance => "Sửa chữa dọc đường",
                             _ => "Chi phí khác"
                         };
-                        <div class="list-group-item px-0 py-1 bg-transparent d-flex justify-content-between align-items-center">
+                        <div class="list-group-item px-0 py-1 bg-transparent d-flex justify-content-between align-items-center gap-2">
                             <div>
-                                <span class="fw-semibold text-dark">@catLabel</span>
+                                <div class="d-flex flex-wrap align-items-center gap-1">
+                                    <span class="fw-semibold text-dark">@catLabel</span>
+                                    @if (ex.Category == ExpenseCategory.Toll)
+                                    {
+                                        var (appCls, appLbl) = TruckLink.Helpers.DeliverySlaHelper.GetExpenseApprovalBadge(ex.ApprovalStatus);
+                                        <span class="badge @appCls" style="font-size:0.68rem;">@appLbl</span>
+                                    }
+                                    @if (!string.IsNullOrWhiteSpace(ex.ReceiptImageUrl))
+                                    {
+                                        <a href="@ex.ReceiptImageUrl" target="_blank" class="small text-decoration-none">Xem biên lai</a>
+                                    }
+                                </div>
                                 @if (!string.IsNullOrWhiteSpace(ex.Note))
                                 {
                                     <div class="text-secondary">@ex.Note</div>
                                 }
+                                @if (!string.IsNullOrWhiteSpace(ex.RejectionReason))
+                                {
+                                    <div class="text-danger">Từ chối: @ex.RejectionReason</div>
+                                }
                             </div>
-                            <span class="fw-bold text-dark">@ex.Amount.ToString("N0") đ</span>
+                            <span class="fw-bold text-dark text-nowrap">@ex.Amount.ToString("N0") đ</span>
                         </div>
                     }
                 </div>
@@ -277,9 +316,9 @@
             {
                 <form asp-area="Driver" asp-controller="Trips" asp-action="AddExpense" asp-route-id="@Model.Id" method="post" enctype="multipart/form-data" class="row g-2">
                     <div class="col-5">
-                        <select name="category" class="form-select form-select-sm">
+                        <select id="drvExpenseCategory" name="category" class="form-select form-select-sm" onchange="toggleTollReceiptRequirement(this)">
                             <option value="0">Nhiên liệu</option>
-                            <option value="1">Cầu đường / BOT</option>
+                            <option value="1">Cầu đường / BOT (Duyệt vào ví)</option>
                             <option value="2">Bốc xếp</option>
                             <option value="4">Sửa xe dọc đường</option>
                             <option value="5">Khác</option>
@@ -288,6 +327,10 @@
                     <div class="col-7">
                         <input name="amount" type="number" step="1000" min="1000" class="form-control form-control-sm" placeholder="Số tiền (VNĐ)" required />
                     </div>
+                    <div class="col-12">
+                        <label class="form-label mb-1 small text-secondary" for="drvExpenseReceipt">Ảnh hóa đơn / biên lai <span id="drvTollReceiptReqMark" class="text-danger d-none">* Bắt buộc với Cầu đường</span></label>
+                        <input id="drvExpenseReceipt" name="receiptImage" type="file" accept=".jpg,.jpeg,.png,.webp" class="form-control form-control-sm" />
+                    </div>
                     <div class="col-8">
                         <input name="note" class="form-control form-control-sm" placeholder="Ghi chú (trạm xăng, vé BOT...)" maxlength="400" />
                     </div>
@@ -295,6 +338,16 @@
                         <button type="submit" class="btn btn-sm btn-tl-outline">+ Ghi chi phí</button>
                     </div>
                 </form>
+                <script>
+                    function toggleTollReceiptRequirement(sel) {
+                        var fileInput = document.getElementById('drvExpenseReceipt');
+                        var mark = document.getElementById('drvTollReceiptReqMark');
+                        if (!fileInput || !mark) return;
+                        var isToll = sel.value === '1';
+                        fileInput.required = isToll;
+                        mark.classList.toggle('d-none', !isToll);
+                    }
+                </script>
             }
         </div>
     </div>

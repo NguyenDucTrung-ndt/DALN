@@ -36,7 +36,25 @@
                 <dt class="col-sm-4 text-secondary">Hàng hóa</dt>
                 <dd class="col-sm-8">@Model.CargoName (@Model.WeightTons.ToString("0.##") tấn)</dd>
                 <dt class="col-sm-4 text-secondary">Giá cước</dt>
-                <dd class="col-sm-8 fw-bold text-primary">@Model.OfferedPrice.ToString("N0") VNĐ</dd>
+                <dd class="col-sm-8 fw-bold text-primary">
+                    @((Model.FinalPrice ?? Model.OfferedPrice).ToString("N0")) VNĐ
+                    @if (Model.EarlyInvoiceDiscount > 0)
+                    {
+                        <span class="small fw-normal text-success">(Giảm giao sớm -@Model.EarlyInvoiceDiscount.ToString("N0") đ)</span>
+                    }
+                </dd>
+                @if (Model.SlaStatus != DeliverySlaStatus.None)
+                {
+                    var (slaCls, slaLbl) = TruckLink.Helpers.DeliverySlaHelper.GetSlaBadge(Model.SlaStatus);
+                    <dt class="col-sm-4 text-secondary">Đánh giá SLA</dt>
+                    <dd class="col-sm-8">
+                        <span class="badge @slaCls">@slaLbl</span>
+                        @if (Model.SlaStatus is DeliverySlaStatus.LateUnderReview or DeliverySlaStatus.LatePenalized)
+                        {
+                            <a class="ms-2 small fw-semibold" asp-area="Admin" asp-controller="Finance" asp-action="SlaReviews">Xử lý / Miễn trừ →</a>
+                        }
+                    </dd>
+                }
             </dl>
         </div>
 

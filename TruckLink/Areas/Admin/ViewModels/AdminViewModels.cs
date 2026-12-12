@@ -84,6 +84,8 @@ public class AdminSidebarBadgesViewModel
     public int OpenComplaintsCount { get; set; }
     public int ExpiringAlertsCount { get; set; }
     public int UnpaidInvoicesCount { get; set; }
+    public int PendingTollApprovalsCount { get; set; }
+    public int PendingSlaReviewsCount { get; set; }
 }
 
 public class VehicleCatalogIndexViewModel
@@ -311,4 +313,28 @@ public class AdminSettlementsViewModel
 public class AdminPricingViewModel
 {
     public IReadOnlyList<PricingRule> Rules { get; set; } = Array.Empty<PricingRule>();
+}
+
+public class AdminTollApprovalsViewModel
+{
+    public ExpenseApprovalStatus? StatusFilter { get; set; }
+    public int PendingCount { get; set; }
+    public decimal PendingAmount { get; set; }
+    public decimal ApprovedTotalAmount { get; set; }
+    public decimal TotalWalletLiability { get; set; }
+    public IReadOnlyList<TripExpense> TollExpenses { get; set; } = Array.Empty<TripExpense>();
+    public IReadOnlyList<Models.Entities.Driver> DriversWithBalance { get; set; } = Array.Empty<Models.Entities.Driver>();
+    public IReadOnlyList<DriverWalletTransaction> RecentWalletTransactions { get; set; } = Array.Empty<DriverWalletTransaction>();
+}
+
+public class AdminSlaReviewsViewModel
+{
+    public DeliverySlaStatus? StatusFilter { get; set; }
+    public int PendingReviewCount { get; set; }
+    public int PenalizedCount { get; set; }
+    public int WaivedCount { get; set; }
+    public int EarlyCount { get; set; }
+    public decimal TotalEarlyBonuses { get; set; }
+    public decimal TotalPenalties { get; set; }
+    public IReadOnlyList<Shipment> Shipments { get; set; } = Array.Empty<Shipment>();
 }

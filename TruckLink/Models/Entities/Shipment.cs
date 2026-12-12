@@ -49,7 +49,21 @@ public class Shipment
     public string? CancelledByUserId { get; set; }
     public DateTime? CancelledAt { get; set; }
     public DateTime? AssignedAt { get; set; }
+    public DateTime? DeliveredAt { get; set; }
     public DateTime? CompletedAt { get; set; }
+    public DeliverySlaStatus SlaStatus { get; set; } = DeliverySlaStatus.None;
+    public int SlaDiffMinutes { get; set; }
+    public int EarlyHours { get; set; }
+    public decimal EarlyBonusPercent { get; set; }
+    public decimal EarlyDeliveryBonus { get; set; }
+    public decimal EarlyInvoiceDiscount { get; set; }
+    public int LateHours { get; set; }
+    public decimal LateDeliveryPenalty { get; set; }
+    public bool PenaltyWaived { get; set; }
+    public PenaltyWaiveReasonCategory? PenaltyWaiveCategory { get; set; }
+    public string? PenaltyWaiveReason { get; set; }
+    public string? PenaltyReviewedByUserId { get; set; }
+    public DateTime? PenaltyReviewedAt { get; set; }
     public byte[] RowVersion { get; set; } = Array.Empty<byte>();
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public DateTime? UpdatedAt { get; set; }
@@ -58,6 +72,7 @@ public class Shipment
     public Driver? AssignedDriver { get; set; }
     public Vehicle? AssignedVehicle { get; set; }
     public ApplicationUser? CancelledByUser { get; set; }
+    public ApplicationUser? PenaltyReviewedByUser { get; set; }
     public ShipmentRequirement? Requirement { get; set; }
     public ICollection<Booking> Bookings { get; set; } = new List<Booking>();
     public ICollection<ShipmentStatusHistory> StatusHistories { get; set; } = new List<ShipmentStatusHistory>();

@@ -112,6 +112,11 @@
 
             <div class="small mb-4">
                 <div><strong>Ghi chú / Yêu cầu đặc biệt:</strong> @(string.Join(" | ", new[] { Model.Notes, Model.Requirement?.SpecialRequirements }.Where(x => !string.IsNullOrWhiteSpace(x))))</div>
+                <div class="mt-1 text-secondary"><em>Chính sách phí: Khách hàng thanh toán cước giao hàng (phụ phí cầu đường BOT do công ty TruckLink chịu).</em></div>
+                @if (Model.EarlyInvoiceDiscount > 0)
+                {
+                    <div class="mt-1 text-success"><strong>Ưu đãi giao trước hạn @Model.EarlyBonusPercent.ToString("0.#")%:</strong> -@Model.EarlyInvoiceDiscount.ToString("N0") đ (Còn @((Math.Max(1000m, effectiveFare - Model.EarlyInvoiceDiscount)).ToString("N0")) đ)</div>
+                }
                 @if (Model.Invoice != null)
                 {
                     <div class="mt-1"><strong>Hóa đơn:</strong> @Model.Invoice.InvoiceNumber • Trạng thái: @Model.Invoice.Status (Đã thu @Model.Invoice.PaidAmount.ToString("N0") / @Model.Invoice.Amount.ToString("N0") đ)</div>

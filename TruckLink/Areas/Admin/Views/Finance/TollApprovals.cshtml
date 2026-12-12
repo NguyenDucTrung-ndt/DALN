@@ -1,0 +1,259 @@
+@model AdminTollApprovalsViewModel
+@using TruckLink.Helpers
+@{
+    ViewData["Title"] = "Duyệt phụ phí cầu đường & Ví tài xế";
+    ViewBag.FinanceTab = "TollApprovals";
+}
+
+<partial name="_FinanceTabs" />
+
+<div class="adm-card mb-3">
+    <div class="adm-overview-grid">
+        <div class="adm-overview-item">
+            <div class="adm-kpi-head">Hóa đơn cầu đường chờ duyệt</div>
+            <div class="fs-4 fw-bold text-warning">@Model.PendingCount <span class="fs-6 fw-normal text-secondary">phiếu</span></div>
+            <div class="adm-kpi-sub">Giá trị: <strong>@Model.PendingAmount.ToString("N0") đ</strong></div>
+        </div>
+        <div class="adm-overview-item">
+            <div class="adm-kpi-head">Đã duyệt hoàn ứng vào ví</div>
+            <div class="fs-4 fw-bold text-success">@Model.ApprovedTotalAmount.ToString("N0") đ</div>
+            <div class="adm-kpi-sub">Công ty chịu (không cộng vào hóa đơn khách)</div>
+        </div>
+        <div class="adm-overview-item">
+            <div class="adm-kpi-head">Tổng số dư Ví tài xế hiện tại</div>
+            <div class="fs-4 fw-bold text-primary">@Model.TotalWalletLiability.ToString("N0") đ</div>
+            <div class="adm-kpi-sub">@Model.DriversWithBalance.Count tài xế đang có số dư</div>
+        </div>
+        <div class="adm-overview-item">
+            <div class="adm-kpi-head">Tổng chứng từ cầu đường</div>
+            <div class="fs-4 fw-bold text-dark">@Model.TollExpenses.Count</div>
+            <div class="adm-kpi-sub">Yêu cầu bắt buộc ảnh biên lai BOT</div>
+        </div>
+    </div>
+</div>
+
+<!-- Danh sách chứng từ cầu đường -->
+<div class="adm-card mb-3">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <div>
+            <h2 class="adm-card-title mb-0">Hóa đơn cầu đường / BOT tài xế gửi lên</h2>
+            <div class="small text-secondary">Điều phối viên kiểm tra ảnh biên lai; khi duyệt, hệ thống tự động cộng số tiền vào Ví tài xế.</div>
+        </div>
+        <form method="get" class="d-flex gap-2">
+            <select name="status" class="form-select form-select-sm" style="width: 170px;">
+                <option value="">-- Tất cả trạng thái --</option>
+                <option value="0" selected="@(Model.StatusFilter == ExpenseApprovalStatus.Pending)">Chờ điều phối duyệt</option>
+                <option value="1" selected="@(Model.StatusFilter == ExpenseApprovalStatus.Approved)">Đã duyệt / Cộng ví</option>
+                <option value="2" selected="@(Model.StatusFilter == ExpenseApprovalStatus.Rejected)">Đã từ chối</option>
+            </select>
+            <button type="submit" class="btn btn-sm btn-tl-primary">Lọc</button>
+        </form>
+    </div>
+
+    @if (Model.TollExpenses.Count == 0)
+    {
+        <p class="small text-secondary mb-0">Chưa có chứng từ cầu đường nào phù hợp bộ lọc.</p>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table align-middle mb-0 small">
+                <thead class="table-light">
+                    <tr>
+                        <th>Chuyến / Tuyến</th>
+                        <th>Tài xế nộp</th>
+                        <th class="text-end">Số tiền BOT</th>
+                        <th>Ảnh hóa đơn</th>
+                        <th>Ghi chú</th>
+                        <th>Trạng thái</th>
+                        <th class="text-end">Thao tác</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var e in Model.TollExpenses)
+                    {
+                        var (badgeCls, label) = DeliverySlaHelper.GetExpenseApprovalBadge(e.ApprovalStatus);
+                        <tr>
+                            <td>
+                                <a class="fw-bold text-decoration-none" asp-controller="Shipments" asp-action="Details" asp-route-id="@e.ShipmentId">@e.Shipment.ShipmentCode</a>
+                                <div class="text-secondary">@e.Shipment.PickupProvince → @e.Shipment.DeliveryProvince</div>
+                            </td>
+                            <td>
+                                <div class="fw-semibold text-dark">@e.RecordedByUser.FullName</div>
+                                <div class="text-secondary">@(e.Shipment.AssignedDriver?.EmployeeCode ?? "-") • @(e.Shipment.AssignedVehicle?.LicensePlate ?? "-")</div>
+                            </td>
+                            <td class="text-end fw-bold text-primary">@e.Amount.ToString("N0") đ</td>
+                            <td>
+                                @if (!string.IsNullOrWhiteSpace(e.ReceiptImageUrl))
+                                {
+                                    <a href="@e.ReceiptImageUrl" target="_blank" class="btn btn-sm btn-outline-primary">Xem biên lai</a>
+                                }
+                                else
+                                {
+                                    <span class="text-muted">Không có ảnh</span>
+                                }
+                            </td>
+                            <td>
+                                <div>@(e.Note ?? "-")</div>
+                                @if (!string.IsNullOrWhiteSpace(e.RejectionReason))
+                                {
+                                    <div class="text-danger">Lý do từ chối: @e.RejectionReason</div>
+                                }
+                            </td>
+                            <td>
+                                <span class="badge @badgeCls">@label</span>
+                                @if (e.ApprovedAt.HasValue)
+                                {
+                                    <div class="text-secondary mt-1">@e.ApprovedAt.Value.ToLocalTime().ToString("dd/MM HH:mm")</div>
+                                }
+                            </td>
+                            <td class="text-end text-nowrap">
+                                @if (e.ApprovalStatus == ExpenseApprovalStatus.Pending)
+                                {
+                                    <form asp-action="ApproveToll" asp-route-id="@e.Id" method="post" class="d-inline">
+                                        <button type="submit" class="btn btn-sm btn-success">Duyệt &amp; Cộng ví</button>
+                                    </form>
+                                    <button type="button" class="btn btn-sm btn-outline-danger" data-bs-toggle="modal" data-bs-target="#rejectTollModal-@e.Id">Từ chối</button>
+                                }
+                                else if (e.WalletCredited)
+                                {
+                                    <span class="text-success fw-semibold">Đã cộng ví</span>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        @foreach (var e in Model.TollExpenses.Where(x => x.ApprovalStatus == ExpenseApprovalStatus.Pending))
+        {
+            <div class="modal fade" id="rejectTollModal-@e.Id" tabindex="-1" aria-hidden="true">
+                <div class="modal-dialog modal-sm">
+                    <div class="modal-content">
+                        <form asp-action="RejectToll" asp-route-id="@e.Id" method="post">
+                            <div class="modal-header">
+                                <h6 class="modal-title fw-bold">Từ chối biên lai @e.Shipment.ShipmentCode</h6>
+                                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+                            </div>
+                            <div class="modal-body d-grid gap-2 small">
+                                <div>Số tiền khai báo: <strong>@e.Amount.ToString("N0") VNĐ</strong></div>
+                                <textarea name="rejectionReason" rows="3" class="form-control form-control-sm" placeholder="Nhập lý do từ chối (VD: ảnh mờ, sai biển số/ngày, trùng vé)..." required></textarea>
+                            </div>
+                            <div class="modal-footer">
+                                <button type="submit" class="btn btn-sm btn-danger w-100">Xác nhận từ chối</button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        }
+    }
+</div>
+
+<!-- Quản lý Số dư & Chi trả Ví tài xế -->
+<div class="row g-3">
+    <div class="col-lg-6">
+        <div class="adm-card h-100">
+            <h3 class="adm-card-title mb-3">Tài xế đang có số dư Ví</h3>
+            @if (Model.DriversWithBalance.Count == 0)
+            {
+                <p class="small text-secondary mb-0">Hiện chưa có tài xế nào có số dư ví chờ tất toán.</p>
+            }
+            else
+            {
+                <div class="table-responsive">
+                    <table class="table align-middle mb-0 small">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Mã NV</th>
+                                <th>Tài xế</th>
+                                <th class="text-end">Số dư ví</th>
+                                <th class="text-end">Thao tác</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var d in Model.DriversWithBalance)
+                            {
+                                <tr>
+                                    <td class="fw-bold text-primary">@(d.EmployeeCode ?? $"#{d.Id}")</td>
+                                    <td>
+                                        <div class="fw-semibold text-dark">@d.User.FullName</div>
+                                        <div class="text-secondary">@d.BaseDepot</div>
+                                    </td>
+                                    <td class="text-end fw-bold text-success">@d.WalletBalance.ToString("N0") đ</td>
+                                    <td class="text-end">
+                                        <button type="button" class="btn btn-sm btn-tl-primary" data-bs-toggle="modal" data-bs-target="#payoutModal-@d.Id">Chi trả ví</button>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+
+                @foreach (var d in Model.DriversWithBalance)
+                {
+                    <div class="modal fade" id="payoutModal-@d.Id" tabindex="-1" aria-hidden="true">
+                        <div class="modal-dialog modal-sm">
+                            <div class="modal-content">
+                                <form asp-action="PayoutWallet" method="post">
+                                    <input type="hidden" name="driverId" value="@d.Id" />
+                                    <div class="modal-header">
+                                        <h6 class="modal-title fw-bold">Chi trả ví @(d.EmployeeCode ?? d.User.FullName)</h6>
+                                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+                                    </div>
+                                    <div class="modal-body d-grid gap-2 small">
+                                        <div>Số dư hiện tại: <strong>@d.WalletBalance.ToString("N0") VNĐ</strong></div>
+                                        <input name="amount" type="number" step="1" min="1" max="@((long)d.WalletBalance)" value="@((long)d.WalletBalance)" class="form-control form-control-sm" required />
+                                        <input name="note" class="form-control form-control-sm" placeholder="Mã UNC / Ghi chú chi trả..." />
+                                    </div>
+                                    <div class="modal-footer">
+                                        <button type="submit" class="btn btn-sm btn-success w-100">Xác nhận chi trả</button>
+                                    </div>
+                                </form>
+                            </div>
+                        </div>
+                    </div>
+                }
+            }
+        </div>
+    </div>
+
+    <div class="col-lg-6">
+        <div class="adm-card h-100">
+            <h3 class="adm-card-title mb-3">Sổ cái giao dịch Ví gần nhất</h3>
+            @if (Model.RecentWalletTransactions.Count == 0)
+            {
+                <p class="small text-secondary mb-0">Chưa có giao dịch ví nào được ghi nhận.</p>
+            }
+            else
+            {
+                <div class="table-responsive">
+                    <table class="table align-middle mb-0 small">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Thời gian</th>
+                                <th>Tài xế</th>
+                                <th>Nội dung</th>
+                                <th class="text-end">Biến động</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var tx in Model.RecentWalletTransactions)
+                            {
+                                <tr>
+                                    <td class="text-secondary text-nowrap">@tx.CreatedAt.ToLocalTime().ToString("dd/MM HH:mm")</td>
+                                    <td class="fw-semibold">@(tx.Driver.EmployeeCode ?? tx.Driver.User.FullName)</td>
+                                    <td>@tx.Description</td>
+                                    <td class="text-end fw-bold @(tx.Amount >= 0 ? "text-success" : "text-danger") text-nowrap">
+                                        @(tx.Amount >= 0 ? "+" : "")@tx.Amount.ToString("N0") đ
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+    </div>
+</div>

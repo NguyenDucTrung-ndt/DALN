@@ -1,10 +1,26 @@
 @{
     var active = ViewBag.FinanceTab as string ?? "Index";
+    var pendingToll = ViewBag.PendingTollCount is int tc ? tc : 0;
+    var pendingSla = ViewBag.PendingSlaCount is int sc ? sc : 0;
 }
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
     <div class="adm-period-switch">
         <a class="adm-period-btn @(active == "Index" ? "active" : "")" asp-action="Index">Lãi / Lỗ chuyến</a>
         <a class="adm-period-btn @(active == "Invoices" ? "active" : "")" asp-action="Invoices">Hóa đơn &amp; Thu tiền</a>
+        <a class="adm-period-btn @(active == "TollApprovals" ? "active" : "")" asp-action="TollApprovals">
+            Duyệt cầu đường &amp; Ví
+            @if (pendingToll > 0)
+            {
+                <span class="badge rounded-pill bg-warning text-dark ms-1">@pendingToll</span>
+            }
+        </a>
+        <a class="adm-period-btn @(active == "SlaReviews" ? "active" : "")" asp-action="SlaReviews">
+            SLA Thưởng / Phạt
+            @if (pendingSla > 0)
+            {
+                <span class="badge rounded-pill bg-danger ms-1">@pendingSla</span>
+            }
+        </a>
         <a class="adm-period-btn @(active == "Settlements" ? "active" : "")" asp-action="Settlements">Bảng lương Tài xế</a>
         <a class="adm-period-btn @(active == "Pricing" ? "active" : "")" asp-action="Pricing">Bảng giá cước</a>
     </div>

@@ -34,6 +34,7 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
     public DbSet<TripExpense> TripExpenses => Set<TripExpense>();
     public DbSet<Invoice> Invoices => Set<Invoice>();
     public DbSet<DriverSettlement> DriverSettlements => Set<DriverSettlement>();
+    public DbSet<DriverWalletTransaction> DriverWalletTransactions => Set<DriverWalletTransaction>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {

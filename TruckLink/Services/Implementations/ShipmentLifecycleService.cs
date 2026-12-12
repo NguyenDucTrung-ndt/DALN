@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using TruckLink.Constants;
 using TruckLink.Data;
 using TruckLink.Helpers;
 using TruckLink.Models.Entities;
@@ -32,15 +33,18 @@ public class ShipmentLifecycleService : IShipmentLifecycleService
     private readonly ApplicationDbContext _dbContext;
     private readonly IFileStorageService _fileStorageService;
     private readonly INotificationService _notificationService;
+    private readonly IPricingService _pricingService;
 
     public ShipmentLifecycleService(
         ApplicationDbContext dbContext,
         IFileStorageService fileStorageService,
-        INotificationService notificationService)
+        INotificationService notificationService,
+        IPricingService pricingService)
     {
         _dbContext = dbContext;
         _fileStorageService = fileStorageService;
         _notificationService = notificationService;
+        _pricingService = pricingService;
     }
 
     public async Task<LifecycleResult> DriverAdvanceStatusAsync(
@@ -55,6 +59,7 @@ public class ShipmentLifecycleService : IShipmentLifecycleService
             .Include(s => s.AssignedDriver)
             .Include(s => s.AssignedVehicle)
             .Include(s => s.Shipper)
+            .Include(s => s.Requirement)
             .FirstOrDefaultAsync(s => s.Id == shipmentId, cancellationToken);
 
         if (shipment == null)
@@ -93,6 +98,7 @@ public class ShipmentLifecycleService : IShipmentLifecycleService
         shipment.Status = targetStatus;
         shipment.UpdatedAt = now;
 
+        SlaEvaluationResult? slaResult = null;
         if (targetStatus == ShipmentStatus.GoingToPickup)
         {
             if (shipment.AssignedVehicle != null && shipment.AssignedVehicle.OperationalStatus != VehicleOperationalStatus.Maintenance)
@@ -108,6 +114,35 @@ public class ShipmentLifecycleService : IShipmentLifecycleService
         }
         else if (targetStatus == ShipmentStatus.Delivered)
         {
+            shipment.DeliveredAt = now;
+
+            var rule = shipment.Requirement != null
+                ? await _pricingService.FindBestRuleAsync(
+                    shipment.Requirement.RequiredVehicleTypeId,
+                    shipment.Requirement.RequiredBodyTypeId,
+                    shipment.Requirement.MinPayloadTons,
+                    cancellationToken)
+                : null;
+
+            var baseFreight = shipment.FinalPrice ?? shipment.OfferedPrice;
+            slaResult = DeliverySlaHelper.Evaluate(
+                shipment.ExpectedDeliveryTime,
+                now,
+                baseFreight,
+                rule?.EarlyBonusPercentPerHour ?? DeliverySlaHelper.DefaultEarlyBonusPercentPerHour,
+                rule?.EarlyBonusMaxPercent ?? DeliverySlaHelper.DefaultEarlyBonusMaxPercent,
+                rule?.LateReviewThresholdHours ?? DeliverySlaHelper.DefaultLateReviewThresholdHours,
+                rule?.LatePenaltyPerHour ?? DeliverySlaHelper.DefaultLatePenaltyPerHour);
+
+            shipment.SlaStatus = slaResult.SlaStatus;
+            shipment.SlaDiffMinutes = slaResult.DiffMinutes;
+            shipment.EarlyHours = slaResult.EarlyHours;
+            shipment.EarlyBonusPercent = slaResult.EarlyBonusPercent;
+            shipment.EarlyDeliveryBonus = slaResult.EarlyDeliveryBonus;
+            shipment.EarlyInvoiceDiscount = slaResult.EarlyInvoiceDiscount;
+            shipment.LateHours = slaResult.LateHours;
+            shipment.LateDeliveryPenalty = slaResult.LateDeliveryPenalty;
+
             await ReleaseFleetIfIdleAsync(shipment, now, cancellationToken);
         }
 
@@ -115,6 +150,14 @@ public class ShipmentLifecycleService : IShipmentLifecycleService
         var effectiveNote = string.IsNullOrWhiteSpace(note)
             ? $"Tài xế cập nhật trạng thái: {newLabel}."
             : note.Trim();
+        if (slaResult != null)
+        {
+            effectiveNote = $"{effectiveNote} {slaResult.SummaryNote}";
+        }
+        if (effectiveNote.Length > 1000)
+        {
+            effectiveNote = effectiveNote[..1000];
+        }
 
         _dbContext.ShipmentStatusHistories.Add(new ShipmentStatusHistory
         {
@@ -138,6 +181,39 @@ public class ShipmentLifecycleService : IShipmentLifecycleService
             shipment.Id,
             $"/Shipper/Shipments/Details/{shipment.Id}",
             cancellationToken);
+
+        if (slaResult != null && slaResult.SlaStatus is DeliverySlaStatus.LateUnderReview or DeliverySlaStatus.LatePenalized)
+        {
+            var staffRoleNames = new[] { AppRoles.Dispatcher, AppRoles.Admin };
+            var staffIds = await _dbContext.UserRoles
+                .Join(_dbContext.Roles.Where(r => r.Name != null && staffRoleNames.Contains(r.Name)),
+                    ur => ur.RoleId,
+                    r => r.Id,
+                    (ur, _) => ur.UserId)
+                .Join(_dbContext.Users.Where(u => u.IsActive),
+                    uid => uid,
+                    u => u.Id,
+                    (uid, _) => uid)
+                .Distinct()
+                .ToListAsync(cancellationToken);
+
+            var slaTitle = slaResult.SlaStatus == DeliverySlaStatus.LateUnderReview
+                ? $"Cần xem xét giao trễ ≤3h: {shipment.ShipmentCode}"
+                : $"Chuyến giao quá hạn >3h: {shipment.ShipmentCode}";
+
+            foreach (var staffId in staffIds)
+            {
+                await _notificationService.CreateAndSendAsync(
+                    staffId,
+                    slaTitle,
+                    slaResult.SummaryNote,
+                    NotificationType.System,
+                    nameof(Shipment),
+                    shipment.Id,
+                    "/Admin/Finance/SlaReviews",
+                    cancellationToken);
+            }
+        }
 
         return new LifecycleResult(true, $"Đã cập nhật trạng thái chuyến sang '{newLabel}'.");
     }
@@ -192,21 +268,29 @@ public class ShipmentLifecycleService : IShipmentLifecycleService
 
         await ReleaseFleetIfIdleAsync(shipment, now, cancellationToken);
 
-        // Tự động phát hành Hóa đơn công nợ khi chuyến hoàn thành
+        // Tự động phát hành Hóa đơn công nợ khi chuyến hoàn thành (khách chỉ trả cước giao hàng, trừ ưu đãi giao sớm nếu có)
         if (shipment.Invoice == null)
         {
-            var amount = shipment.FinalPrice ?? shipment.OfferedPrice;
+            var baseFreight = shipment.FinalPrice ?? shipment.OfferedPrice;
+            var earlyDiscount = shipment.SlaStatus == DeliverySlaStatus.Early ? shipment.EarlyInvoiceDiscount : 0m;
+            var finalAmount = Math.Max(1_000m, baseFreight - earlyDiscount);
+            var invoiceNote = earlyDiscount > 0
+                ? $"Hóa đơn tự động cho đơn {shipment.ShipmentCode} (Cước {baseFreight:N0} VNĐ - Giảm giao sớm {shipment.EarlyBonusPercent:0.#}% = {earlyDiscount:N0} VNĐ)."
+                : $"Hóa đơn vận chuyển tự động cho đơn {shipment.ShipmentCode}.";
+
             _dbContext.Invoices.Add(new Invoice
             {
                 InvoiceNumber = $"INV-{now:yyyyMM}-{shipment.Id:D4}",
                 ShipmentId = shipment.Id,
                 ShipperId = shipment.ShipperId,
-                Amount = amount,
+                BaseFreightAmount = baseFreight,
+                EarlyDiscountAmount = earlyDiscount,
+                Amount = finalAmount,
                 PaidAmount = 0m,
                 Status = PaymentStatus.Unpaid,
                 IssuedAt = now,
                 DueDate = now.AddDays(15),
-                Note = $"Hóa đơn vận chuyển tự động cho đơn {shipment.ShipmentCode}."
+                Note = invoiceNote
             });
         }
 
@@ -308,6 +392,8 @@ public class ShipmentLifecycleService : IShipmentLifecycleService
         });
 
         shipment.Status = ShipmentStatus.Disputed;
+        shipment.EarlyDeliveryBonus = 0m;
+        shipment.EarlyInvoiceDiscount = 0m;
         shipment.UpdatedAt = now;
 
         _dbContext.ShipmentStatusHistories.Add(new ShipmentStatusHistory

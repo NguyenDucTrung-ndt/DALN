@@ -18,6 +18,8 @@ public class DriverDashboardViewModel
     public int TotalVehiclesCount { get; set; }
     public int VerifiedVehiclesCount { get; set; }
     public decimal AverageRating { get; set; }
+    public decimal WalletBalance { get; set; }
+    public int PendingTollCount { get; set; }
 
     public IReadOnlyList<Shipment> RecentAssignedTrips { get; set; } = Array.Empty<Shipment>();
     public IReadOnlyList<Notification> RecentNotifications { get; set; } = Array.Empty<Notification>();

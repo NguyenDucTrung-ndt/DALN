@@ -75,6 +75,12 @@ public class DashboardController : Controller
             .Take(5)
             .ToListAsync();
 
+        var pendingTollCount = await _dbContext.TripExpenses
+            .AsNoTracking()
+            .CountAsync(e => e.Category == ExpenseCategory.Toll &&
+                             e.ApprovalStatus == ExpenseApprovalStatus.Pending &&
+                             (e.RecordedByUserId == userId || e.Shipment.AssignedDriverId == driver.Id));
+
         var vm = new DriverDashboardViewModel
         {
             FullName = driver.User.FullName,
@@ -90,6 +96,8 @@ public class DashboardController : Controller
             TotalVehiclesCount = totalVehicles,
             VerifiedVehiclesCount = verifiedVehicles,
             AverageRating = driver.AverageRating,
+            WalletBalance = driver.WalletBalance,
+            PendingTollCount = pendingTollCount,
             RecentAssignedTrips = recentAssignedTrips,
             RecentNotifications = recentNotifications
         };

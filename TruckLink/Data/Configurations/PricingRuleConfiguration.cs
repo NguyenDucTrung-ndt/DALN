@@ -12,6 +12,7 @@ public class PricingRuleConfiguration : IEntityTypeConfiguration<PricingRule>
         {
             t.HasCheckConstraint("CK_PricingRules_PayloadRange", "[MinPayloadTons] >= 0 AND [MaxPayloadTons] >= [MinPayloadTons]");
             t.HasCheckConstraint("CK_PricingRules_Prices", "[BaseFare] >= 0 AND [PricePerKm] >= 0 AND [ColdChainSurchargePercent] >= 0");
+            t.HasCheckConstraint("CK_PricingRules_Sla", "[EarlyBonusPercentPerHour] >= 0 AND [EarlyBonusMaxPercent] >= 0 AND [LateReviewThresholdHours] >= 0 AND [LatePenaltyPerHour] >= 0");
         });
 
         builder.Property(p => p.Name).IsRequired().HasMaxLength(150);
@@ -20,6 +21,10 @@ public class PricingRuleConfiguration : IEntityTypeConfiguration<PricingRule>
         builder.Property(p => p.BaseFare).HasPrecision(14, 2);
         builder.Property(p => p.PricePerKm).HasPrecision(12, 2);
         builder.Property(p => p.ColdChainSurchargePercent).HasPrecision(5, 2);
+        builder.Property(p => p.EarlyBonusPercentPerHour).HasPrecision(5, 2).HasDefaultValue(1.00m).HasSentinel(-1m);
+        builder.Property(p => p.EarlyBonusMaxPercent).HasPrecision(5, 2).HasDefaultValue(15.00m).HasSentinel(-1m);
+        builder.Property(p => p.LateReviewThresholdHours).HasDefaultValue(3).HasSentinel(-1);
+        builder.Property(p => p.LatePenaltyPerHour).HasPrecision(12, 2).HasDefaultValue(30_000m).HasSentinel(-1m);
         builder.Property(p => p.IsActive).HasDefaultValue(true).HasSentinel(false);
         builder.Property(p => p.UpdatedAt).HasDefaultValueSql("SYSUTCDATETIME()");
 

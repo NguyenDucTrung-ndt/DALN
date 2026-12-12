@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using TruckLink.Data;
+using TruckLink.Models.Entities;
 using TruckLink.Services.Interfaces;
 
 namespace TruckLink.Services.Implementations;
@@ -16,11 +17,10 @@ public class PricingService : IPricingService
         _dbContext = dbContext;
     }
 
-    public async Task<PriceEstimateResult> EstimatePriceAsync(
+    public async Task<PricingRule?> FindBestRuleAsync(
         int vehicleTypeId,
         int? bodyTypeId,
         decimal minPayloadTons,
-        decimal? distanceKm,
         CancellationToken cancellationToken = default)
     {
         var rules = await _dbContext.PricingRules
@@ -32,12 +32,11 @@ public class PricingService : IPricingService
 
         if (rules.Count == 0)
         {
-            return new PriceEstimateResult(false, 0m, null, 0m, 0m, 0m);
+            return null;
         }
 
         // Ưu tiên: (1) Khớp đúng BodyTypeId + tải trọng, (2) Khớp BodyTypeId, (3) Khớp tải trọng, (4) Fallback đầu tiên của loại xe
-        var matchedRule =
-            (bodyTypeId.HasValue
+        return (bodyTypeId.HasValue
                 ? rules.FirstOrDefault(r => r.BodyTypeId == bodyTypeId && minPayloadTons >= r.MinPayloadTons && minPayloadTons <= r.MaxPayloadTons)
                   ?? rules.FirstOrDefault(r => r.BodyTypeId == bodyTypeId)
                 : null)
@@ -45,6 +44,20 @@ public class PricingService : IPricingService
             ?? rules.FirstOrDefault(r => minPayloadTons >= r.MinPayloadTons && minPayloadTons <= r.MaxPayloadTons)
             ?? rules.FirstOrDefault(r => !r.BodyTypeId.HasValue)
             ?? rules[0];
+    }
+
+    public async Task<PriceEstimateResult> EstimatePriceAsync(
+        int vehicleTypeId,
+        int? bodyTypeId,
+        decimal minPayloadTons,
+        decimal? distanceKm,
+        CancellationToken cancellationToken = default)
+    {
+        var matchedRule = await FindBestRuleAsync(vehicleTypeId, bodyTypeId, minPayloadTons, cancellationToken);
+        if (matchedRule == null)
+        {
+            return new PriceEstimateResult(false, 0m, null, 0m, 0m, 0m);
+        }
 
         var km = Math.Max(1m, distanceKm ?? 10m);
         var raw = (matchedRule.BaseFare + matchedRule.PricePerKm * km)

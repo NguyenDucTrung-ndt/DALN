@@ -140,15 +140,18 @@
                 </a>
             </li>
 
-            <li data-adm-nav-item data-label="tài chính doanh thu lợi nhuận hóa đơn bảng lương bảng giá">
+            <li data-adm-nav-item data-label="tài chính doanh thu lợi nhuận hóa đơn cầu đường ví bảng lương bảng giá">
+                @{
+                    var financeAlertCount = Model.UnpaidInvoicesCount + Model.PendingTollApprovalsCount + Model.PendingSlaReviewsCount;
+                }
                 <a class="@LinkClass("Finance")" asp-area="Admin" asp-controller="Finance" asp-action="Index">
                     <span class="adm-nav-icon" aria-hidden="true">
                         <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><line x1="12" x2="12" y1="2" y2="22" /><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" /></svg>
                     </span>
                     <span class="adm-nav-text">Tài chính &amp; Bảng giá</span>
-                    @if (Model.UnpaidInvoicesCount > 0)
+                    @if (financeAlertCount > 0)
                     {
-                        <span class="adm-count-badge">@Model.UnpaidInvoicesCount</span>
+                        <span class="adm-count-badge">@financeAlertCount</span>
                     }
                 </a>
             </li>

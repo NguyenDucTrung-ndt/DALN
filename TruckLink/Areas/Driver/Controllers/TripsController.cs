@@ -19,17 +19,20 @@ public class TripsController : Controller
     private readonly IDispatchService _dispatchService;
     private readonly IShipmentLifecycleService _lifecycleService;
     private readonly IFileStorageService _fileStorageService;
+    private readonly INotificationService _notificationService;
 
     public TripsController(
         ApplicationDbContext dbContext,
         IDispatchService dispatchService,
         IShipmentLifecycleService lifecycleService,
-        IFileStorageService fileStorageService)
+        IFileStorageService fileStorageService,
+        INotificationService notificationService)
     {
         _dbContext = dbContext;
         _dispatchService = dispatchService;
         _lifecycleService = lifecycleService;
         _fileStorageService = fileStorageService;
+        _notificationService = notificationService;
     }
 
     [HttpGet]
@@ -85,6 +88,7 @@ public class TripsController : Controller
                 .Include(s => s.StatusHistories.OrderByDescending(h => h.ChangedAt))
                 .Include(s => s.Bookings.OrderByDescending(b => b.BookedAt))
                 .Include(s => s.Expenses.OrderByDescending(e => e.ExpenseDate))
+                .Include(s => s.Invoice)
                 .FirstOrDefaultAsync(s => s.Id == targetShipmentId);
         }
 
@@ -154,6 +158,12 @@ public class TripsController : Controller
             return RedirectToAction(nameof(Index), new { selectedId = id });
         }
 
+        if (category == ExpenseCategory.Toll && (receiptImage == null || receiptImage.Length == 0))
+        {
+            TempData["ErrorMessage"] = "Phụ phí cầu đường / BOT bắt buộc phải đính kèm ảnh hóa đơn / biên lai để điều phối viên duyệt hoàn ứng vào ví.";
+            return RedirectToAction(nameof(Index), new { selectedId = id });
+        }
+
         string? receiptUrl = null;
         if (receiptImage != null && receiptImage.Length > 0)
         {
@@ -168,6 +178,7 @@ public class TripsController : Controller
             }
         }
 
+        var isToll = category == ExpenseCategory.Toll;
         _dbContext.TripExpenses.Add(new TripExpense
         {
             ShipmentId = shipment.Id,
@@ -176,12 +187,48 @@ public class TripsController : Controller
             Note = note?.Trim(),
             ReceiptImageUrl = receiptUrl,
             RecordedByUserId = userId,
+            ApprovalStatus = isToll ? ExpenseApprovalStatus.Pending : ExpenseApprovalStatus.Approved,
+            WalletCredited = false,
             ExpenseDate = DateTime.UtcNow,
             CreatedAt = DateTime.UtcNow
         });
 
         await _dbContext.SaveChangesAsync();
-        TempData["SuccessMessage"] = $"Đã ghi nhận chi phí {amount:N0} VNĐ cho chuyến {shipment.ShipmentCode}.";
+
+        if (isToll)
+        {
+            var staffRoleNames = new[] { AppRoles.Dispatcher, AppRoles.Admin };
+            var staffIds = await _dbContext.UserRoles
+                .Join(_dbContext.Roles.Where(r => r.Name != null && staffRoleNames.Contains(r.Name)),
+                    ur => ur.RoleId,
+                    r => r.Id,
+                    (ur, _) => ur.UserId)
+                .Join(_dbContext.Users.Where(u => u.IsActive && u.Id != userId),
+                    uid => uid,
+                    u => u.Id,
+                    (uid, _) => uid)
+                .Distinct()
+                .ToListAsync();
+
+            foreach (var staffId in staffIds)
+            {
+                await _notificationService.CreateAndSendAsync(
+                    staffId,
+                    $"Hóa đơn cầu đường mới {shipment.ShipmentCode}",
+                    $"Tài xế gửi hóa đơn cầu đường {amount:N0} VNĐ chờ điều phối viên kiểm duyệt hoàn ứng vào ví.",
+                    NotificationType.System,
+                    nameof(Shipment),
+                    shipment.Id,
+                    "/Admin/Finance/TollApprovals");
+            }
+
+            TempData["SuccessMessage"] = $"Đã gửi hóa đơn cầu đường {amount:N0} VNĐ cho điều phối viên duyệt cộng vào Ví tài xế.";
+        }
+        else
+        {
+            TempData["SuccessMessage"] = $"Đã ghi nhận chi phí {amount:N0} VNĐ cho chuyến {shipment.ShipmentCode}.";
+        }
+
         return RedirectToAction(nameof(Index), new { selectedId = id });
     }
 
@@ -208,6 +255,7 @@ public class TripsController : Controller
             .Include(s => s.StatusHistories.OrderByDescending(h => h.ChangedAt))
             .Include(s => s.Bookings.OrderByDescending(b => b.BookedAt))
             .Include(s => s.Expenses.OrderByDescending(e => e.ExpenseDate))
+            .Include(s => s.Invoice)
             .FirstOrDefaultAsync(s => s.Id == id);
 
         if (shipment == null)

@@ -1,0 +1,206 @@
+@model AdminSlaReviewsViewModel
+@using TruckLink.Helpers
+@{
+    ViewData["Title"] = "Quản lý SLA Thưởng giao sớm & Phạt quá hạn";
+    ViewBag.FinanceTab = "SlaReviews";
+}
+
+<partial name="_FinanceTabs" />
+
+<div class="adm-card mb-3">
+    <div class="adm-overview-grid">
+        <div class="adm-overview-item">
+            <div class="adm-kpi-head">Quá hạn ≤ 3h (Chờ xem xét)</div>
+            <div class="fs-4 fw-bold text-warning">@Model.PendingReviewCount <span class="fs-6 fw-normal text-secondary">chuyến</span></div>
+            <div class="adm-kpi-sub">Chưa trừ phạt, chờ Điều phối quyết định</div>
+        </div>
+        <div class="adm-overview-item">
+            <div class="adm-kpi-head">Đã áp phạt (&gt; 3h hoặc xác nhận)</div>
+            <div class="fs-4 fw-bold text-danger">@Model.PenalizedCount <span class="fs-6 fw-normal text-secondary">chuyến</span></div>
+            <div class="adm-kpi-sub">Tổng phạt: <strong>@Model.TotalPenalties.ToString("N0") đ</strong> (30.000đ/h)</div>
+        </div>
+        <div class="adm-overview-item">
+            <div class="adm-kpi-head">Đã miễn trừ phạt (Bất khả kháng)</div>
+            <div class="fs-4 fw-bold text-info">@Model.WaivedCount <span class="fs-6 fw-normal text-secondary">chuyến</span></div>
+            <div class="adm-kpi-sub">Không khấu trừ vào bảng lương tài xế</div>
+        </div>
+        <div class="adm-overview-item">
+            <div class="adm-kpi-head">Giao trước hạn (Thưởng %)</div>
+            <div class="fs-4 fw-bold text-primary">@Model.EarlyCount <span class="fs-6 fw-normal text-secondary">chuyến</span></div>
+            <div class="adm-kpi-sub">Thưởng lương &amp; giảm HĐ: <strong>@Model.TotalEarlyBonuses.ToString("N0") đ</strong></div>
+        </div>
+    </div>
+</div>
+
+<div class="adm-card">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <div>
+            <h2 class="adm-card-title mb-0">Danh sách chuyến hàng đánh giá SLA</h2>
+            <div class="small text-secondary">Giao sớm ≥ 1h cộng thưởng % (1%/h) vào lương &amp; giảm trừ hóa đơn. Trễ ≤ 3h đưa vào diện xem xét; trễ &gt; 3h trừ 30k/h (có hỗ trợ miễn trừ theo lý do riêng).</div>
+        </div>
+        <form method="get" class="d-flex gap-2">
+            <select name="status" class="form-select form-select-sm" style="width: 210px;">
+                <option value="">-- Tất cả trạng thái SLA --</option>
+                <option value="3" selected="@(Model.StatusFilter == DeliverySlaStatus.LateUnderReview)">Trễ ≤ 3h (Chờ xem xét)</option>
+                <option value="4" selected="@(Model.StatusFilter == DeliverySlaStatus.LatePenalized)">Quá hạn (Đang áp phạt)</option>
+                <option value="5" selected="@(Model.StatusFilter == DeliverySlaStatus.LateWaived)">Trễ đã miễn phạt</option>
+                <option value="2" selected="@(Model.StatusFilter == DeliverySlaStatus.Early)">Giao trước hạn (Thưởng %)</option>
+            </select>
+            <button type="submit" class="btn btn-sm btn-tl-primary">Lọc</button>
+        </form>
+    </div>
+
+    @if (Model.Shipments.Count == 0)
+    {
+        <p class="small text-secondary mb-0">Chưa có chuyến hàng nào phát sinh biến động SLA (sớm ≥ 1h hoặc giao trễ).</p>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table align-middle mb-0 small">
+                <thead class="table-light">
+                    <tr>
+                        <th>Chuyến / Tuyến</th>
+                        <th>Tài xế / Xe</th>
+                        <th>Hạn giao vs Thực tế</th>
+                        <th>Trạng thái SLA</th>
+                        <th class="text-end">Thưởng / Phạt</th>
+                        <th>Ghi chú / Lý do miễn trừ</th>
+                        <th class="text-end">Thao tác</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var s in Model.Shipments)
+                    {
+                        var (badgeCls, label) = DeliverySlaHelper.GetSlaBadge(s.SlaStatus);
+                        <tr>
+                            <td>
+                                <a class="fw-bold text-decoration-none" asp-controller="Shipments" asp-action="Details" asp-route-id="@s.Id">@s.ShipmentCode</a>
+                                <div class="text-secondary">@s.PickupProvince → @s.DeliveryProvince</div>
+                            </td>
+                            <td>
+                                <div class="fw-semibold text-dark">@(s.AssignedDriver?.User.FullName ?? "-")</div>
+                                <div class="text-secondary">@(s.AssignedDriver?.EmployeeCode ?? "") • @(s.AssignedVehicle?.LicensePlate ?? "-")</div>
+                            </td>
+                            <td>
+                                <div>Hạn: @s.ExpectedDeliveryTime.ToString("dd/MM HH:mm")</div>
+                                <div class="text-secondary">Giao: @(s.DeliveredAt?.ToLocalTime().ToString("dd/MM HH:mm") ?? "-")</div>
+                            </td>
+                            <td>
+                                <span class="badge @badgeCls">@label</span>
+                                <div class="text-secondary mt-1">
+                                    @(s.SlaDiffMinutes >= 0 ? $"Sớm {s.SlaDiffMinutes} phút" : $"Trễ {-s.SlaDiffMinutes} phút")
+                                </div>
+                            </td>
+                            <td class="text-end text-nowrap">
+                                @if (s.SlaStatus == DeliverySlaStatus.Early)
+                                {
+                                    <div class="fw-bold text-primary">+@s.EarlyDeliveryBonus.ToString("N0") đ (@s.EarlyBonusPercent.ToString("0.#")%)</div>
+                                    <div class="text-secondary">Giảm HĐ: -@s.EarlyInvoiceDiscount.ToString("N0") đ</div>
+                                }
+                                else if (s.SlaStatus == DeliverySlaStatus.LatePenalized)
+                                {
+                                    <div class="fw-bold text-danger">-@s.LateDeliveryPenalty.ToString("N0") đ</div>
+                                }
+                                else
+                                {
+                                    <span class="text-secondary">0 đ</span>
+                                }
+                            </td>
+                            <td>
+                                @if (s.PenaltyWaived && s.PenaltyWaiveCategory.HasValue)
+                                {
+                                    <div class="fw-semibold text-info">[@DeliverySlaHelper.GetWaiveCategoryLabel(s.PenaltyWaiveCategory.Value)]</div>
+                                    <div>@s.PenaltyWaiveReason</div>
+                                }
+                                else if (!string.IsNullOrWhiteSpace(s.PenaltyWaiveReason))
+                                {
+                                    <div>@s.PenaltyWaiveReason</div>
+                                }
+                                else
+                                {
+                                    <span class="text-secondary">-</span>
+                                }
+                            </td>
+                            <td class="text-end text-nowrap">
+                                @if (s.SlaStatus is DeliverySlaStatus.LateUnderReview or DeliverySlaStatus.LatePenalized)
+                                {
+                                    <button type="button" class="btn btn-sm btn-outline-info" data-bs-toggle="modal" data-bs-target="#waiveModal-@s.Id">Miễn trừ phạt</button>
+                                }
+                                @if (s.SlaStatus == DeliverySlaStatus.LateUnderReview)
+                                {
+                                    <button type="button" class="btn btn-sm btn-outline-danger" data-bs-toggle="modal" data-bs-target="#confirmPenModal-@s.Id">Áp phạt</button>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        @foreach (var s in Model.Shipments.Where(x => x.SlaStatus is DeliverySlaStatus.LateUnderReview or DeliverySlaStatus.LatePenalized))
+        {
+            <div class="modal fade" id="waiveModal-@s.Id" tabindex="-1" aria-hidden="true">
+                <div class="modal-dialog">
+                    <div class="modal-content">
+                        <form asp-action="WaivePenalty" method="post">
+                            <input type="hidden" name="shipmentId" value="@s.Id" />
+                            <div class="modal-header">
+                                <h6 class="modal-title fw-bold">Miễn trừ phạt giao trễ — @s.ShipmentCode</h6>
+                                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+                            </div>
+                            <div class="modal-body d-grid gap-3 small">
+                                <div>Tài xế: <strong>@(s.AssignedDriver?.User.FullName ?? "-")</strong> • Thời gian trễ: <strong>@(-s.SlaDiffMinutes) phút</strong></div>
+                                <div>
+                                    <label class="form-label fw-medium mb-1">Nhóm lý do bất khả kháng <span class="text-danger">*</span></label>
+                                    <select name="category" class="form-select form-select-sm" required>
+                                        <option value="0">Hỏng xe / Sự cố kỹ thuật</option>
+                                        <option value="1">Kẹt xe / Tai nạn giao thông</option>
+                                        <option value="2">Bão lũ / Thời tiết xấu / Thiên tai</option>
+                                        <option value="3">Kho khách chờ bốc dỡ / Nhập kho chậm</option>
+                                        <option value="4">Kiểm tra hành chính / Giờ cấm tải</option>
+                                        <option value="5">Lý do bất khả kháng khác</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label class="form-label fw-medium mb-1">Mô tả chi tiết lý do miễn phạt <span class="text-danger">*</span></label>
+                                    <textarea name="reason" rows="3" class="form-control form-control-sm" placeholder="VD: Xe nổ lốp trên cao tốc / Mưa ngập nút giao, đã báo điều phối lúc..." required></textarea>
+                                </div>
+                            </div>
+                            <div class="modal-footer">
+                                <button type="submit" class="btn btn-sm btn-info text-dark fw-semibold w-100">Xác nhận miễn trừ phạt</button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        }
+
+        @foreach (var s in Model.Shipments.Where(x => x.SlaStatus == DeliverySlaStatus.LateUnderReview))
+        {
+            var suggestedPen = Math.Max(30_000m, s.LateHours * 30_000m);
+            <div class="modal fade" id="confirmPenModal-@s.Id" tabindex="-1" aria-hidden="true">
+                <div class="modal-dialog modal-sm">
+                    <div class="modal-content">
+                        <form asp-action="ConfirmPenalty" method="post">
+                            <input type="hidden" name="shipmentId" value="@s.Id" />
+                            <div class="modal-header">
+                                <h6 class="modal-title fw-bold">Áp phạt trễ — @s.ShipmentCode</h6>
+                                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+                            </div>
+                            <div class="modal-body d-grid gap-2 small">
+                                <div>Trễ @(-s.SlaDiffMinutes) phút (~@s.LateHours giờ)</div>
+                                <label class="form-label fw-medium mb-0">Số tiền khấu trừ (VNĐ)</label>
+                                <input name="penaltyAmount" type="number" step="1000" min="1000" value="@((long)suggestedPen)" class="form-control form-control-sm" required />
+                                <input name="note" class="form-control form-control-sm" placeholder="Ghi chú kết luận xem xét..." />
+                            </div>
+                            <div class="modal-footer">
+                                <button type="submit" class="btn btn-sm btn-danger w-100">Xác nhận áp phạt</button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        }
+    }
+</div>
