@@ -65,8 +65,8 @@
                             _ => ("ptl-pill-red", "Chưa thanh toán")
                         };
                         <tr>
-                            <td class="fw-bold">@i.InvoiceNumber</td>
-                            <td>
+                            <td class="fw-bold text-nowrap">@i.InvoiceNumber</td>
+                            <td class="text-nowrap">
                                 <a class="fw-semibold text-decoration-none" asp-controller="Shipments" asp-action="Details" asp-route-id="@i.ShipmentId">@i.Shipment.ShipmentCode</a>
                             </td>
                             <td>@i.Shipment.PickupProvince → @i.Shipment.DeliveryProvince</td>

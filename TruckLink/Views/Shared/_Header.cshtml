@@ -4,7 +4,7 @@
     var action = ViewContext.RouteData.Values["action"]?.ToString();
     var area = ViewContext.RouteData.Values["area"]?.ToString();
     var isAuthenticated = User.Identity?.IsAuthenticated == true;
-    var dashboardArea = User.IsInRole(AppRoles.Admin)
+    var dashboardArea = (User.IsInRole(AppRoles.Admin) || User.IsInRole(AppRoles.Dispatcher))
         ? AppRoles.Admin
         : User.IsInRole(AppRoles.Driver)
             ? AppRoles.Driver
@@ -19,7 +19,7 @@
                 <img src="~/images/trucklink-logo.svg" alt="Logo TruckLink" width="38" height="38" />
                 <span>
                     TruckLink
-                    <span class="tl-brand-sub">Kết nối Chủ hàng &amp; Tài xế</span>
+                    <span class="tl-brand-sub">Hệ thống Vận tải Đội xe</span>
                 </span>
             </a>
 

@@ -1,0 +1,213 @@
+/* ==========================================================================
+   TruckLink Design System — Three-Layer Token Architecture
+   1. Primitive Tokens (raw palette, radii, elevation, timing)
+   2. Semantic Tokens (surfaces, text, interactive rings, typography)
+   3. Global Accessibility, Tabular Figures & Scrollbar Refinements
+   ========================================================================== */
+
+:root {
+    /* 1. Primitive Palette — Neutral Slate */
+    --tl-slate-50: #f8fafc;
+    --tl-slate-100: #f3f5f9;
+    --tl-slate-200: #e4e8f0;
+    --tl-slate-300: #cfd7e3;
+    --tl-slate-400: #94a3b8;
+    --tl-slate-500: #64748b;
+    --tl-slate-600: #475569;
+    --tl-slate-700: #334155;
+    --tl-slate-800: #1e293b;
+    --tl-slate-900: #0f172a;
+    --tl-slate-950: #090f1b;
+
+    /* Primitive Palette — Freight Navy & Signal Blue */
+    --tl-navy-950: #061428;
+    --tl-navy-900: #0b1f3a;
+    --tl-navy-800: #122c4e;
+    --tl-navy-700: #1c4270;
+    --tl-blue-50: #eff6ff;
+    --tl-blue-100: #dbeafe;
+    --tl-blue-400: #60a5fa;
+    --tl-blue-500: #3b82f6;
+    --tl-blue-600: #1d5fd6;
+    --tl-blue-700: #154bb0;
+
+    /* Primitive Palette — Operations Emerald, Portal Gold & Status */
+    --tl-emerald-50: #ecfdf5;
+    --tl-emerald-500: #22c55e;
+    --tl-emerald-600: #0f9f59;
+    --tl-emerald-700: #0b8147;
+    --tl-gold-300: #fde047;
+    --tl-gold-400: #facc15;
+    --tl-gold-500: #eab308;
+    --tl-teal-50: #f0fdfa;
+    --tl-teal-600: #0d9488;
+    --tl-amber-50: #fffbeb;
+    --tl-amber-600: #d97706;
+    --tl-red-50: #fef2f2;
+    --tl-red-600: #dc2626;
+
+    /* 2. Semantic Radii */
+    --tl-r-xs: 6px;
+    --tl-r-sm: 8px;
+    --tl-r-md: 10px;
+    --tl-r-lg: 14px;
+    --tl-r-xl: 18px;
+    --tl-r-pill: 999px;
+
+    /* 2. Semantic Elevation (subtle crisp depth, never heavy mud shadows) */
+    --tl-elev-xs: 0 1px 2px rgba(15, 23, 42, 0.04);
+    --tl-elev-sm: 0 1px 2px rgba(15, 23, 42, 0.04), 0 4px 12px rgba(15, 23, 42, 0.03);
+    --tl-elev-md: 0 2px 6px rgba(15, 23, 42, 0.05), 0 12px 28px rgba(15, 23, 42, 0.07);
+    --tl-elev-hero: 0 18px 42px rgba(6, 20, 40, 0.34);
+    --tl-elev-modal: 0 20px 50px rgba(15, 23, 42, 0.22);
+
+    /* 2. Semantic Motion & Focus Rings */
+    --tl-ease: cubic-bezier(0.22, 1, 0.36, 1);
+    --tl-t-fast: 140ms;
+    --tl-t-base: 220ms;
+    --tl-focus-ring-blue: 0 0 0 3px rgba(29, 95, 214, 0.24);
+    --tl-focus-ring-emerald: 0 0 0 3px rgba(15, 159, 89, 0.24);
+    --tl-focus-ring-gold: 0 0 0 3px rgba(234, 179, 8, 0.32);
+
+    /* Legacy Site Token Alignment */
+    --tl-navy-900: #0b1f3a;
+    --tl-navy-800: #122c4e;
+    --tl-navy-700: #1c4270;
+    --tl-bg: var(--tl-slate-100);
+    --tl-white: #ffffff;
+    --tl-ink: var(--tl-slate-900);
+    --tl-muted: var(--tl-slate-600);
+    --tl-border: var(--tl-slate-200);
+    --tl-success: #0f766e;
+    --tl-radius-md: var(--tl-r-md);
+    --tl-radius-lg: var(--tl-r-lg);
+}
+
+/* 3. Typographic Precision & Accessibility Baseline */
+html {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+}
+
+h1, h2, h3, h4,
+.tl-hero-title,
+.tl-section-heading,
+.adm-topbar-title,
+.adm-card-title {
+    text-wrap: balance;
+}
+
+p,
+.tl-hero-lead,
+.tl-section-sub {
+    text-wrap: pretty;
+}
+
+.tl-tabular,
+.adm-kpi-num,
+.adm-count-badge,
+.ptl-count,
+.ptl-order-code,
+.tl-step-num,
+.fs-3.fw-bold,
+.fs-4.fw-bold,
+.table th.text-end,
+.table td.text-end,
+input[type="number"] {
+    font-variant-numeric: tabular-nums;
+}
+
+.table td.text-end {
+    white-space: nowrap;
+}
+
+/* Keep .btn-sm compact even when combined with .btn-tl-outline / .btn-tl-primary */
+.btn-sm.btn-tl-primary,
+.btn-sm.btn-tl-outline,
+.btn-sm.btn-tl-navy {
+    min-height: 32px;
+    padding: 0.28rem 0.68rem;
+    font-size: 0.82rem;
+    border-radius: var(--tl-r-sm, 8px);
+    white-space: nowrap;
+}
+
+/* Visible WCAG 2.2 keyboard focus across interactive elements */
+a:focus-visible,
+button:focus-visible,
+summary:focus-visible,
+[tabindex]:focus-visible {
+    outline: 2px solid var(--tl-blue-600);
+    outline-offset: 2px;
+}
+
+.form-control:focus-visible,
+.form-select:focus-visible,
+.form-check-input:focus-visible {
+    box-shadow: var(--tl-focus-ring-blue);
+}
+
+/* Crisp compact scrollbars for sidebars, split panes and horizontal tables */
+.adm-sidebar,
+.ptl-sidebar,
+.ptl-list-pane,
+.table-responsive {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(100, 116, 139, 0.35) transparent;
+}
+
+.adm-sidebar::-webkit-scrollbar,
+.ptl-sidebar::-webkit-scrollbar,
+.ptl-list-pane::-webkit-scrollbar,
+.table-responsive::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+}
+
+.adm-sidebar::-webkit-scrollbar-thumb,
+.ptl-sidebar::-webkit-scrollbar-thumb,
+.ptl-list-pane::-webkit-scrollbar-thumb,
+.table-responsive::-webkit-scrollbar-thumb {
+    background-color: rgba(100, 116, 139, 0.32);
+    border-radius: 999px;
+}
+
+.adm-sidebar::-webkit-scrollbar-thumb:hover,
+.ptl-sidebar::-webkit-scrollbar-thumb:hover,
+.ptl-list-pane::-webkit-scrollbar-thumb:hover,
+.table-responsive::-webkit-scrollbar-thumb:hover {
+    background-color: rgba(100, 116, 139, 0.55);
+}
+
+/* Shared Polished Modals & Alerts */
+.modal-content {
+    border-radius: 16px;
+    border: 1px solid var(--tl-slate-200);
+    box-shadow: var(--tl-elev-modal);
+}
+
+.modal-header {
+    padding: 0.95rem 1.2rem;
+}
+
+.modal-footer {
+    padding: 0.8rem 1.2rem;
+}
+
+.alert {
+    border-radius: var(--tl-r-md);
+    border-left-width: 3.5px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    html {
+        scroll-behavior: auto;
+    }
+
+    *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+    }
+}
